@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <FSharpCoreVersion>10.1.300</FSharpCoreVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);FS0025</WarningsAsErrors>
+    <WarnOn>3390;$(WarnOn)</WarnOn>
+    <!-- Nullness disabled across all projects so Fable 5.0.0 transpiles library and shared test sources cleanly. -->
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Authors>Andrew J. Willshire</Authors>
+    <Company>Diametrical Ltd</Company>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Copyright>Copyright 2026 Diametrical Ltd</Copyright>
+    <PackageProjectUrl>https://github.com/Fuaran-Core/fuaran-policy</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Fuaran-Core/fuaran-policy</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <FuaranRestorePath>public</FuaranRestorePath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IsPackable)' == 'true' And '$(MSBuildProjectExtension)' == '.fsproj' And '$(FuaranDotNetOnly)' != 'true'">
+    <Content Include="$(MSBuildProjectFile)" PackagePath="fable/" />
+    <Content Include="*.fs" PackagePath="fable/" />
+  </ItemGroup>
+</Project>

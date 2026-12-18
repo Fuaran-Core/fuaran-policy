@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Fuaran.Policy</PackageId>
+    <Description>Fuaran.Policy: effect policy as data, canonical content-addressed wire format (fuaran-policy-sha256-v1), pure three-way evaluator (Allow, NeedsApproval, Deny) with fail-closed parse and type refusal, pure fixed-window counters, single-use digest-bound approval grants, and Fuaran.Core PolicyGate integration. Fable-clean.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>fsharp;fable;fuaran;policy;capabilities;authorization;cedar</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Types.fs" />
+    <Compile Include="Codec.fs" />
+    <Compile Include="Evaluator.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" />
+    <PackageReference Include="Fuaran.Core.Text" />
+    <PackageReference Include="Fuaran.Core.Wire" />
+    <PackageReference Include="Fuaran.Core.Function" />
+  </ItemGroup>
+</Project>

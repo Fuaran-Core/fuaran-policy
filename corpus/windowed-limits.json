@@ -1,0 +1,218 @@
+{
+  "formatVersion": 1,
+  "suite": "windowed-limits",
+  "description": "Pure fixed-window call-count, cumulative-quantity, and minimum-dwell boundary and rollover vectors, including atomic counter non-mutation on Deny.",
+  "policies": {
+    "rate-and-dwell": {
+      "formatVersion": 1,
+      "policyId": "rate-and-dwell",
+      "permitUndeclared": false,
+      "hostCeiling": { "$type": "unbounded" },
+      "requireApprovalClasses": [],
+      "principalCeilings": [],
+      "egress": {
+        "allowAnyOrigin": false,
+        "allowLocal": true,
+        "allowNonNetwork": false,
+        "rules": []
+      },
+      "actions": [
+        {
+          "actionId": "pump.actuate",
+          "classes": ["actuator.write"],
+          "requireApproval": false,
+          "clauses": [
+            { "$type": "minDwell", "clauseId": "pump-dwell", "minTicks": 10 },
+            { "$type": "countPerWindow", "clauseId": "pump-count", "maxCount": 3, "windowTicks": 100 },
+            {
+              "$type": "quantityPerWindow",
+              "clauseId": "pump-ml",
+              "argument": "millilitres",
+              "maxQuantity": 500,
+              "windowTicks": 100
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "$type": "verdict",
+      "id": "window-01-fresh-counters-admitted-and-initialized",
+      "tags": ["clause:minDwell", "clause:countPerWindow", "clause:quantityPerWindow", "verdict:allow"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 200 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "allow" },
+      "expectedCounters": {
+        "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1000 },
+        "pump-count": { "since": 1000, "count": 1, "quantitySince": 0, "quantity": 0, "lastAt": 1000 },
+        "pump-ml": { "since": 0, "count": 0, "quantitySince": 1000, "quantity": 200, "lastAt": 1000 }
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "window-02-inside-dwell-denied-and-counters-unchanged",
+      "tags": ["clause:minDwell", "verdict:deny"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 50 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 1009
+        },
+        "windowCounters": {
+          "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1000 },
+          "pump-count": { "since": 1000, "count": 1, "quantitySince": 0, "quantity": 0, "lastAt": 1000 }
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "within-dwell" },
+      "expectedCounters": {
+        "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1000 },
+        "pump-count": { "since": 1000, "count": 1, "quantitySince": 0, "quantity": 0, "lastAt": 1000 }
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "window-03-exact-dwell-boundary-admitted",
+      "tags": ["clause:minDwell", "verdict:allow"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 300 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 1010
+        },
+        "windowCounters": {
+          "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1000 },
+          "pump-count": { "since": 1000, "count": 2, "quantitySince": 0, "quantity": 0, "lastAt": 1000 },
+          "pump-ml": { "since": 0, "count": 0, "quantitySince": 1000, "quantity": 200, "lastAt": 1000 }
+        }
+      },
+      "expectedVerdict": { "$type": "allow" },
+      "expectedCounters": {
+        "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1010 },
+        "pump-count": { "since": 1000, "count": 3, "quantitySince": 0, "quantity": 0, "lastAt": 1010 },
+        "pump-ml": { "since": 0, "count": 0, "quantitySince": 1000, "quantity": 500, "lastAt": 1010 }
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "window-04-count-cap-reached-inside-window-denied",
+      "tags": ["clause:countPerWindow", "verdict:deny"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 10 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 1099
+        },
+        "windowCounters": {
+          "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1050 },
+          "pump-count": { "since": 1000, "count": 3, "quantitySince": 0, "quantity": 0, "lastAt": 1050 },
+          "pump-ml": { "since": 0, "count": 0, "quantitySince": 1000, "quantity": 100, "lastAt": 1050 }
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "count-over-window" }
+    },
+    {
+      "$type": "verdict",
+      "id": "window-05-exact-window-rollover-resets-count-and-quantity",
+      "tags": ["clause:countPerWindow", "clause:quantityPerWindow", "verdict:allow"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 450 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 1100
+        },
+        "windowCounters": {
+          "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1050 },
+          "pump-count": { "since": 1000, "count": 3, "quantitySince": 0, "quantity": 0, "lastAt": 1050 },
+          "pump-ml": { "since": 0, "count": 0, "quantitySince": 1000, "quantity": 500, "lastAt": 1050 }
+        }
+      },
+      "expectedVerdict": { "$type": "allow" },
+      "expectedCounters": {
+        "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1100 },
+        "pump-count": { "since": 1100, "count": 1, "quantitySince": 0, "quantity": 0, "lastAt": 1100 },
+        "pump-ml": { "since": 0, "count": 0, "quantitySince": 1100, "quantity": 450, "lastAt": 1100 }
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "window-06-quantity-exceeded-inside-window-leaves-prior-clause-counters-uncommitted",
+      "tags": ["clause:quantityPerWindow", "verdict:deny"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 51 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 1120
+        },
+        "windowCounters": {
+          "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1100 },
+          "pump-count": { "since": 1100, "count": 1, "quantitySince": 0, "quantity": 0, "lastAt": 1100 },
+          "pump-ml": { "since": 0, "count": 0, "quantitySince": 1100, "quantity": 450, "lastAt": 1100 }
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "quantity-over-window" },
+      "expectedCounters": {
+        "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1100 },
+        "pump-count": { "since": 1100, "count": 1, "quantitySince": 0, "quantity": 0, "lastAt": 1100 },
+        "pump-ml": { "since": 0, "count": 0, "quantitySince": 1100, "quantity": 450, "lastAt": 1100 }
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "window-07-backwards-clock-conservatively-within-dwell",
+      "tags": ["clause:minDwell", "verdict:deny"],
+      "policyRef": "rate-and-dwell",
+      "request": {
+        "principal": { "entityType": "DeviceController", "id": "ctrl-1" },
+        "action": { "id": "pump.actuate", "classes": [] },
+        "resource": { "entityType": "Pump", "id": "p1" },
+        "context": {
+          "arguments": { "millilitres": 10 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 24,
+          "now": 995
+        },
+        "windowCounters": {
+          "pump-dwell": { "since": 0, "count": 0, "quantitySince": 0, "quantity": 0, "lastAt": 1000 }
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "within-dwell" }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <FuaranCoreVersion>0.48.0</FuaranCoreVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="FSharp.Core" Version="$(FSharpCoreVersion)" />
+    <PackageVersion Include="Fuaran.Core.Text" Version="$(FuaranCoreVersion)" />
+    <PackageVersion Include="Fuaran.Core.Wire" Version="$(FuaranCoreVersion)" />
+    <PackageVersion Include="Fuaran.Core.Function" Version="$(FuaranCoreVersion)" />
+    <!-- Test-only packages -->
+    <PackageVersion Include="Expecto" Version="10.2.3" />
+    <PackageVersion Include="Fable.Core" Version="5.0.0" />
+  </ItemGroup>
+</Project>

@@ -5,6 +5,11 @@
     "**"
   ],
   "notRead": [],
-  "builds": [],
+  "builds": [
+    "Fuaran.Policy.slnx",
+    "src/Fuaran.Policy/Fuaran.Policy.fsproj",
+    "tests/Fuaran.Policy.Tests/Fuaran.Policy.Tests.fsproj",
+    "tests/Fuaran.Policy.Tests/Node/Fuaran.Policy.Tests.Node.fsproj"
+  ],
   "notBuilt": []
 }

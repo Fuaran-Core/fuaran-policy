@@ -1,0 +1,242 @@
+{
+  "formatVersion": 1,
+  "suite": "approvals-and-grants",
+  "description": "Three-way verdict lattice (Allow, NeedsApproval(previewDigest), Deny(guidance)) and single-use digest-bound approval grants (valid, wrong-digest, wrong-policy, replayed, expired, self-approved, and inability to lift Deny).",
+  "policies": {
+    "approval-policy": {
+      "formatVersion": 1,
+      "policyId": "approval-policy",
+      "permitUndeclared": false,
+      "hostCeiling": {
+        "$type": "bounded",
+        "classes": ["finance.read", "finance.transfer"]
+      },
+      "requireApprovalClasses": ["finance.transfer"],
+      "principalCeilings": [
+        {
+          "principalType": "Agent",
+          "ceiling": {
+            "$type": "bounded",
+            "classes": ["finance.read", "finance.transfer"]
+          },
+          "requireApprovalClasses": ["finance.transfer"]
+        }
+      ],
+      "egress": {
+        "allowAnyOrigin": false,
+        "allowLocal": true,
+        "allowNonNetwork": false,
+        "rules": [
+          {
+            "actions": ["payments.transfer"],
+            "origin": { "$type": "exactHost", "host": "ledger.example.com" }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "actionId": "payments.transfer",
+          "classes": ["finance.transfer"],
+          "requireApproval": true,
+          "clauses": [
+            { "$type": "required", "argument": "amountMinor" },
+            { "$type": "atLeast", "argument": "amountMinor", "limit": 1 },
+            { "$type": "atMost", "argument": "amountMinor", "limit": 100000 },
+            { "$type": "countPerWindow", "clauseId": "transfer-rate", "maxCount": 3, "windowTicks": 3600 }
+          ]
+        },
+        {
+          "actionId": "reports.view",
+          "classes": ["finance.read"],
+          "requireApproval": false,
+          "clauses": []
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "$type": "verdict",
+      "id": "grant-01-ungranted-transfer-returns-needs-approval-without-advancing-counter",
+      "tags": ["verdict:needsApproval"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 2500, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5000
+        }
+      },
+      "expectedVerdict": {
+        "$type": "needsApproval",
+        "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a"
+      },
+      "expectedCounters": {}
+    },
+    {
+      "$type": "verdict",
+      "id": "grant-02-valid-digest-bound-grant-lifts-needs-approval-and-advances-counter",
+      "tags": ["grant:valid", "verdict:allow"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 2500, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5015
+        },
+        "grant": {
+          "grantId": "grant-2026-0001",
+          "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a",
+          "policyHash": "fuaran-policy-sha256-v1:a16c0f436c1ef3e40431253455364ee8a97200b5f9312f9d42cad0de6252b78d",
+          "approver": { "entityType": "User", "id": "treasurer-1" },
+          "expiresAt": 5300
+        },
+        "consumedGrantIds": ["grant-2026-0000"]
+      },
+      "expectedVerdict": { "$type": "allow" },
+      "expectedCounters": {
+        "transfer-rate": {
+          "since": 5015,
+          "count": 1,
+          "quantitySince": 0,
+          "quantity": 0,
+          "lastAt": 5015
+        }
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "grant-03-wrong-preview-digest-on-mutated-amount-denied",
+      "tags": ["grant:wrong-digest", "verdict:deny"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 9500, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5015
+        },
+        "grant": {
+          "grantId": "grant-2026-0001",
+          "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a",
+          "policyHash": "fuaran-policy-sha256-v1:a16c0f436c1ef3e40431253455364ee8a97200b5f9312f9d42cad0de6252b78d",
+          "approver": { "entityType": "User", "id": "treasurer-1" },
+          "expiresAt": 5300
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "grant-digest-mismatch" }
+    },
+    {
+      "$type": "verdict",
+      "id": "grant-04-replayed-single-use-grant-denied",
+      "tags": ["grant:replayed", "verdict:deny"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 2500, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5020
+        },
+        "grant": {
+          "grantId": "grant-2026-0001",
+          "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a",
+          "policyHash": "fuaran-policy-sha256-v1:a16c0f436c1ef3e40431253455364ee8a97200b5f9312f9d42cad0de6252b78d",
+          "approver": { "entityType": "User", "id": "treasurer-1" },
+          "expiresAt": 5300
+        },
+        "consumedGrantIds": ["grant-2026-0001"]
+      },
+      "expectedVerdict": { "$type": "deny", "code": "grant-replayed" }
+    },
+    {
+      "$type": "verdict",
+      "id": "grant-05-expired-grant-denied",
+      "tags": ["grant:expired", "verdict:deny"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 2500, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5301
+        },
+        "grant": {
+          "grantId": "grant-2026-0002",
+          "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a",
+          "policyHash": "fuaran-policy-sha256-v1:a16c0f436c1ef3e40431253455364ee8a97200b5f9312f9d42cad0de6252b78d",
+          "approver": { "entityType": "User", "id": "treasurer-1" },
+          "expiresAt": 5300
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "grant-expired" }
+    },
+    {
+      "$type": "verdict",
+      "id": "grant-06-self-approved-grant-denied",
+      "tags": ["grant:self-approval", "verdict:deny"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 2500, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5020
+        },
+        "grant": {
+          "grantId": "grant-2026-0003",
+          "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a",
+          "policyHash": "fuaran-policy-sha256-v1:a16c0f436c1ef3e40431253455364ee8a97200b5f9312f9d42cad0de6252b78d",
+          "approver": { "entityType": "Agent", "id": "agent-7" },
+          "expiresAt": 5300
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "grant-self-approval" }
+    },
+    {
+      "$type": "verdict",
+      "id": "grant-07-grant-cannot-lift-clause-deny",
+      "tags": ["grant:cannot-lift-deny", "verdict:deny"],
+      "policyRef": "approval-policy",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "agent-7" },
+        "action": { "id": "payments.transfer", "classes": [] },
+        "resource": { "entityType": "Account", "id": "acct-42" },
+        "context": {
+          "arguments": { "amountMinor": 250000, "currency": "GBP" },
+          "destination": { "$type": "remote", "host": "ledger.example.com" },
+          "payloadBytes": 128,
+          "now": 5020
+        },
+        "grant": {
+          "grantId": "grant-2026-0004",
+          "previewDigest": "sha256:763582a68622f4016b9e3d428b8b4c41c98ea84d5dc4c05a64bb88859288b61a",
+          "policyHash": "fuaran-policy-sha256-v1:a16c0f436c1ef3e40431253455364ee8a97200b5f9312f9d42cad0de6252b78d",
+          "approver": { "entityType": "User", "id": "treasurer-1" },
+          "expiresAt": 5300
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "integer-above-maximum" }
+    }
+  ]
+}

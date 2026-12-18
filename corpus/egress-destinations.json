@@ -1,0 +1,266 @@
+{
+  "formatVersion": 1,
+  "suite": "egress-destinations",
+  "description": "Document-level egress rules and per-action destination clauses covering Local, Remote, ExactHost, HostSuffix, NonNetwork, and fail-closed Rejected destinations.",
+  "policies": {
+    "egress-matrix": {
+      "formatVersion": 1,
+      "policyId": "egress-matrix",
+      "permitUndeclared": false,
+      "hostCeiling": { "$type": "unbounded" },
+      "requireApprovalClasses": [],
+      "principalCeilings": [],
+      "egress": {
+        "allowAnyOrigin": true,
+        "allowLocal": true,
+        "allowNonNetwork": false,
+        "rules": []
+      },
+      "actions": [
+        {
+          "actionId": "nav.localOnly",
+          "classes": ["navigation"],
+          "requireApproval": false,
+          "clauses": [
+            {
+              "$type": "destination",
+              "allowed": [{ "$type": "local" }]
+            }
+          ]
+        },
+        {
+          "actionId": "http.exactPartner",
+          "classes": ["network.egress"],
+          "requireApproval": false,
+          "clauses": [
+            {
+              "$type": "destination",
+              "allowed": [{ "$type": "exactHost", "host": "api.partner.example" }]
+            }
+          ]
+        },
+        {
+          "actionId": "http.tenantSubdomains",
+          "classes": ["network.egress"],
+          "requireApproval": false,
+          "clauses": [
+            {
+              "$type": "destination",
+              "allowed": [{ "$type": "hostSuffix", "suffix": "telemetry.example.org" }]
+            }
+          ]
+        },
+        {
+          "actionId": "http.anyRemote",
+          "classes": ["network.egress"],
+          "requireApproval": false,
+          "clauses": [
+            {
+              "$type": "destination",
+              "allowed": [{ "$type": "remote" }]
+            }
+          ]
+        }
+      ]
+    },
+    "strict-doc-egress": {
+      "formatVersion": 1,
+      "policyId": "strict-doc-egress",
+      "permitUndeclared": false,
+      "hostCeiling": { "$type": "unbounded" },
+      "requireApprovalClasses": [],
+      "principalCeilings": [],
+      "egress": {
+        "allowAnyOrigin": false,
+        "allowLocal": false,
+        "allowNonNetwork": false,
+        "rules": [
+          {
+            "actions": ["webhook.post"],
+            "origin": { "$type": "exactHost", "host": "hooks.example.com" }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "actionId": "webhook.post",
+          "classes": ["network.egress"],
+          "requireApproval": false,
+          "clauses": []
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "$type": "verdict",
+      "id": "egress-01-local-clause-allows-local",
+      "tags": ["clause:destination", "egress:local", "verdict:allow"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "nav.localOnly", "classes": [] },
+        "resource": { "entityType": "Route", "id": "dashboard" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "local" },
+          "payloadBytes": 0
+        }
+      },
+      "expectedVerdict": { "$type": "allow" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-02-local-clause-denies-remote",
+      "tags": ["clause:destination", "egress:local", "verdict:deny"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "nav.localOnly", "classes": [] },
+        "resource": { "entityType": "Route", "id": "dashboard" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "evil.example" },
+          "payloadBytes": 0
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "destination-not-allowed" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-03-exacthost-normalizes-case-and-trailing-dot",
+      "tags": ["clause:destination", "egress:exactHost", "verdict:allow"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.exactPartner", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "sync" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "API.PARTNER.EXAMPLE." },
+          "payloadBytes": 64
+        }
+      },
+      "expectedVerdict": { "$type": "allow" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-04-exacthost-denies-subdomain",
+      "tags": ["clause:destination", "egress:exactHost", "verdict:deny"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.exactPartner", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "sync" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "sub.api.partner.example" },
+          "payloadBytes": 64
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "destination-not-allowed" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-05-hostsuffix-allows-root-and-subdomain",
+      "tags": ["clause:destination", "egress:hostSuffix", "verdict:allow"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.tenantSubdomains", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "ingest" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "eu-west.telemetry.example.org" },
+          "payloadBytes": 128
+        }
+      },
+      "expectedVerdict": { "$type": "allow" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-06-hostsuffix-denies-non-boundary-spoof",
+      "tags": ["clause:destination", "egress:hostSuffix", "verdict:deny"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.tenantSubdomains", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "ingest" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "eviltelemetry.example.org" },
+          "payloadBytes": 128
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "destination-not-allowed" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-07-remote-pattern-allows-any-remote-and-denies-local",
+      "tags": ["clause:destination", "egress:remote", "verdict:allow"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.anyRemote", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "fetch" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "cdn.example.net" },
+          "payloadBytes": 0
+        }
+      },
+      "expectedVerdict": { "$type": "allow" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-08-rejected-destination-always-fails-closed",
+      "tags": ["clause:destination", "egress:rejected", "verdict:deny"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.anyRemote", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "fetch" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "rejected" },
+          "payloadBytes": 0
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "destination-unparseable" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-09-non-network-scheme-refused-by-default",
+      "tags": ["verdict:deny"],
+      "policyRef": "egress-matrix",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "http.anyRemote", "classes": [] },
+        "resource": { "entityType": "Endpoint", "id": "fetch" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "nonNetwork", "scheme": "mailto" },
+          "payloadBytes": 0
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "destination-scheme-refused" }
+    },
+    {
+      "$type": "verdict",
+      "id": "egress-10-document-egress-refuses-unlisted-host-and-local",
+      "tags": ["egress:exactHost", "verdict:deny"],
+      "policyRef": "strict-doc-egress",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "webhook.post", "classes": [] },
+        "resource": { "entityType": "Hook", "id": "h1" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "remote", "host": "other.example.com" },
+          "payloadBytes": 32
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "destination-host-refused" }
+    }
+  ]
+}

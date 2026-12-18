@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Fuaran-Core/fuaran-policy/spec/policy-document.schema.json",
+  "title": "Fuaran.Policy PolicyDocument (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "actions",
+    "egress",
+    "formatVersion",
+    "hostCeiling",
+    "permitUndeclared",
+    "policyId",
+    "principalCeilings",
+    "requireApprovalClasses"
+  ],
+  "properties": {
+    "formatVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "policyId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "permitUndeclared": {
+      "type": "boolean"
+    },
+    "hostCeiling": {
+      "$ref": "#/$defs/effectCeiling"
+    },
+    "requireApprovalClasses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "principalCeilings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/principalCeiling"
+      }
+    },
+    "egress": {
+      "$ref": "#/$defs/egressPolicy"
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/actionPolicy"
+      }
+    }
+  },
+  "$defs": {
+    "safeInt64": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "nonNegativeSafeInt64": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "effectCeiling": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type"],
+          "properties": {
+            "$type": { "const": "unbounded" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "classes"],
+          "properties": {
+            "$type": { "const": "bounded" },
+            "classes": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "principalCeiling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ceiling", "principalType", "requireApprovalClasses"],
+      "properties": {
+        "ceiling": { "$ref": "#/$defs/effectCeiling" },
+        "principalId": { "type": "string", "minLength": 1 },
+        "principalType": { "type": "string", "minLength": 1 },
+        "requireApprovalClasses": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "destinationPattern": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type"],
+          "properties": {
+            "$type": { "const": "local" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type"],
+          "properties": {
+            "$type": { "const": "remote" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "host"],
+          "properties": {
+            "$type": { "const": "exactHost" },
+            "host": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "suffix"],
+          "properties": {
+            "$type": { "const": "hostSuffix" },
+            "suffix": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "egressRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actions", "origin"],
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "origin": { "$ref": "#/$defs/destinationPattern" }
+      }
+    },
+    "egressPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowAnyOrigin", "allowLocal", "allowNonNetwork", "rules"],
+      "properties": {
+        "allowAnyOrigin": { "type": "boolean" },
+        "allowLocal": { "type": "boolean" },
+        "allowNonNetwork": { "type": "boolean" },
+        "rules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/egressRule" }
+        }
+      }
+    },
+    "actionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actionId", "classes", "clauses", "requireApproval"],
+      "properties": {
+        "actionId": { "type": "string", "minLength": 1 },
+        "classes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "clauses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/policyClause" }
+        },
+        "requireApproval": { "type": "boolean" }
+      }
+    },
+    "policyClause": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument", "permitted"],
+          "properties": {
+            "$type": { "const": "allowList" },
+            "argument": { "type": "string", "minLength": 1 },
+            "permitted": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument", "refused"],
+          "properties": {
+            "$type": { "const": "denyList" },
+            "argument": { "type": "string", "minLength": 1 },
+            "refused": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument", "prefixes"],
+          "properties": {
+            "$type": { "const": "allowPrefix" },
+            "argument": { "type": "string", "minLength": 1 },
+            "prefixes": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "maxBytes"],
+          "properties": {
+            "$type": { "const": "byteCeiling" },
+            "maxBytes": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument", "limit"],
+          "properties": {
+            "$type": { "const": "atMost" },
+            "argument": { "type": "string", "minLength": 1 },
+            "limit": { "$ref": "#/$defs/safeInt64" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument", "limit"],
+          "properties": {
+            "$type": { "const": "atLeast" },
+            "argument": { "type": "string", "minLength": 1 },
+            "limit": { "$ref": "#/$defs/safeInt64" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument"],
+          "properties": {
+            "$type": { "const": "required" },
+            "argument": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "allowed"],
+          "properties": {
+            "$type": { "const": "destination" },
+            "allowed": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/destinationPattern" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "clauseId", "maxCount", "windowTicks"],
+          "properties": {
+            "$type": { "const": "countPerWindow" },
+            "clauseId": { "type": "string", "minLength": 1 },
+            "maxCount": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+            "windowTicks": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "argument", "clauseId", "maxQuantity", "windowTicks"],
+          "properties": {
+            "$type": { "const": "quantityPerWindow" },
+            "argument": { "type": "string", "minLength": 1 },
+            "clauseId": { "type": "string", "minLength": 1 },
+            "maxQuantity": { "$ref": "#/$defs/nonNegativeSafeInt64" },
+            "windowTicks": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "clauseId", "minTicks"],
+          "properties": {
+            "$type": { "const": "minDwell" },
+            "clauseId": { "type": "string", "minLength": 1 },
+            "minTicks": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$type", "label"],
+          "properties": {
+            "$type": { "const": "label" },
+            "label": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}

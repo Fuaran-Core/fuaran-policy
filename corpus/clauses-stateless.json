@@ -1,0 +1,349 @@
+{
+  "formatVersion": 1,
+  "suite": "clauses-stateless",
+  "description": "Stateless clause vocabulary (allowList, denyList, allowPrefix, byteCeiling, atMost, atLeast, required, label) and host/principal/program-author ceilings.",
+  "policies": {
+    "storage-and-device": {
+      "formatVersion": 1,
+      "policyId": "storage-and-device",
+      "permitUndeclared": false,
+      "hostCeiling": {
+        "$type": "bounded",
+        "classes": ["actuator.write", "storage.read", "storage.write"]
+      },
+      "requireApprovalClasses": [],
+      "principalCeilings": [
+        {
+          "principalType": "Agent",
+          "ceiling": {
+            "$type": "bounded",
+            "classes": ["storage.read"]
+          },
+          "requireApprovalClasses": []
+        }
+      ],
+      "egress": {
+        "allowAnyOrigin": false,
+        "allowLocal": true,
+        "allowNonNetwork": false,
+        "rules": []
+      },
+      "actions": [
+        {
+          "actionId": "archive.read",
+          "classes": ["storage.read"],
+          "requireApproval": false,
+          "clauses": [
+            { "$type": "label", "label": "public-archive-read" },
+            { "$type": "required", "argument": "path" },
+            { "$type": "allowPrefix", "argument": "path", "prefixes": ["archive", "public/"] },
+            { "$type": "allowList", "argument": "format", "permitted": ["csv", "json", "parquet"] },
+            { "$type": "denyList", "argument": "format", "refused": ["parquet"] },
+            { "$type": "byteCeiling", "maxBytes": 4096 }
+          ]
+        },
+        {
+          "actionId": "archive.write",
+          "classes": ["storage.write"],
+          "requireApproval": false,
+          "clauses": [
+            { "$type": "required", "argument": "path" },
+            { "$type": "allowPrefix", "argument": "path", "prefixes": ["archive/"] },
+            { "$type": "byteCeiling", "maxBytes": 1024 }
+          ]
+        },
+        {
+          "actionId": "chiller.setTemp",
+          "classes": ["actuator.write"],
+          "requireApproval": false,
+          "clauses": [
+            { "$type": "required", "argument": "milliCelsius" },
+            { "$type": "atLeast", "argument": "milliCelsius", "limit": -25000 },
+            { "$type": "atMost", "argument": "milliCelsius", "limit": 5000 }
+          ]
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "$type": "verdict",
+      "id": "stateless-01-undeclared-action-denied",
+      "tags": ["ceiling:undeclared-action", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "shell.exec", "classes": ["storage.read"] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": {},
+          "destination": { "$type": "absent" },
+          "payloadBytes": 0
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "undeclared-action",
+        "alternatives": ["archive.read", "archive.write", "chiller.setTemp"]
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-02-principal-ceiling-narrows-agent",
+      "tags": ["ceiling:principal-narrowing", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "bot-1" },
+        "action": { "id": "archive.write", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/out.json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 128
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "class-outside-ceiling",
+        "alternatives": ["storage.read"]
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-03-program-author-ceiling-tightens-human-trigger",
+      "tags": ["ceiling:program-author", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.write", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/out.json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 128,
+          "programAuthor": { "entityType": "Agent", "id": "synthesizer-1" }
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "class-outside-ceiling",
+        "alternatives": ["storage.read"]
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-04-allowlist-allowprefix-byteceiling-allow",
+      "tags": ["clause:allowList", "clause:allowPrefix", "clause:byteCeiling", "clause:required", "clause:label", "verdict:allow"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "Agent", "id": "bot-1" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/2026/summary.json", "format": "json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 4096
+        }
+      },
+      "expectedVerdict": { "$type": "allow" }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-05-denylist-overrides-allowlist",
+      "tags": ["clause:allowList", "clause:denyList", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/2026/data.parquet", "format": "parquet" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 100
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "argument-not-allowed"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-06-allowlist-offlist-denied",
+      "tags": ["clause:allowList", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/2026/data.xml", "format": "xml" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 100
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "argument-not-allowed",
+        "alternatives": ["csv", "json", "parquet"]
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-07-allowprefix-sibling-boundary-denied",
+      "tags": ["clause:allowPrefix", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive-old/2025/summary.json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 64
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "argument-not-allowed"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-08-allowprefix-traversal-denied",
+      "tags": ["clause:allowPrefix", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/../secrets/keys.txt" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 64
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "argument-not-allowed"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-09-allowprefix-empty-segment-denied",
+      "tags": ["clause:allowPrefix", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive//2026/summary.json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 64
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "argument-not-allowed"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-10-required-argument-missing-denied",
+      "tags": ["clause:required", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "format": "json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 64
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "argument-required"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-11-byte-ceiling-exceeded-denied",
+      "tags": ["clause:byteCeiling", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "alice" },
+        "action": { "id": "archive.read", "classes": [] },
+        "resource": { "entityType": "Archive", "id": "main" },
+        "context": {
+          "arguments": { "path": "archive/file.json" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 4097
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "payload-over-ceiling"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-12-integer-bounds-atleast-atmost-allow",
+      "tags": ["clause:atLeast", "clause:atMost", "verdict:allow"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "operator-1" },
+        "action": { "id": "chiller.setTemp", "classes": [] },
+        "resource": { "entityType": "Device", "id": "chiller-01" },
+        "context": {
+          "arguments": { "milliCelsius": -25000 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 32
+        }
+      },
+      "expectedVerdict": { "$type": "allow" }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-13-integer-below-atleast-denied",
+      "tags": ["clause:atLeast", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "operator-1" },
+        "action": { "id": "chiller.setTemp", "classes": [] },
+        "resource": { "entityType": "Device", "id": "chiller-01" },
+        "context": {
+          "arguments": { "milliCelsius": -25001 },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 32
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "integer-below-minimum"
+      }
+    },
+    {
+      "$type": "verdict",
+      "id": "stateless-14-integer-above-atmost-denied",
+      "tags": ["clause:atMost", "verdict:deny"],
+      "policyRef": "storage-and-device",
+      "request": {
+        "principal": { "entityType": "User", "id": "operator-1" },
+        "action": { "id": "chiller.setTemp", "classes": [] },
+        "resource": { "entityType": "Device", "id": "chiller-01" },
+        "context": {
+          "arguments": { "milliCelsius": "5001" },
+          "destination": { "$type": "absent" },
+          "payloadBytes": 32
+        }
+      },
+      "expectedVerdict": {
+        "$type": "deny",
+        "code": "integer-above-maximum"
+      }
+    }
+  ]
+}

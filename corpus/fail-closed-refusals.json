@@ -1,0 +1,263 @@
+{
+  "formatVersion": 1,
+  "suite": "fail-closed-refusals",
+  "description": "Mandatory fail-closed parse and type refusal vectors: non-canonical integers, booleans/arrays/objects/fractions on constrained arguments, negative quantities, missing clock, and negative payload/counters.",
+  "policies": {
+    "strict-types": {
+      "formatVersion": 1,
+      "policyId": "strict-types",
+      "permitUndeclared": false,
+      "hostCeiling": { "$type": "unbounded" },
+      "requireApprovalClasses": [],
+      "principalCeilings": [],
+      "egress": {
+        "allowAnyOrigin": false,
+        "allowLocal": true,
+        "allowNonNetwork": false,
+        "rules": []
+      },
+      "actions": [
+        {
+          "actionId": "order.submit",
+          "classes": ["commerce.write"],
+          "requireApproval": false,
+          "clauses": [
+            { "$type": "required", "argument": "sku" },
+            { "$type": "allowList", "argument": "channel", "permitted": ["web", "api"] },
+            { "$type": "atLeast", "argument": "units", "limit": 1 },
+            { "$type": "atMost", "argument": "units", "limit": 500 },
+            {
+              "$type": "quantityPerWindow",
+              "clauseId": "daily-units",
+              "argument": "units",
+              "maxQuantity": 1000,
+              "windowTicks": 86400
+            }
+          ]
+        },
+        {
+          "actionId": "quota.spend",
+          "classes": ["quota.write"],
+          "requireApproval": false,
+          "clauses": [
+            {
+              "$type": "quantityPerWindow",
+              "clauseId": "token-budget",
+              "argument": "tokens",
+              "maxQuantity": 10000,
+              "windowTicks": 3600
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "$type": "verdict",
+      "id": "failclosed-01-alpha-string-on-integer-bound",
+      "tags": ["fail-closed:non-integer", "clause:atLeast", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "units": "ten" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-not-integer" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-02-leading-zero-integer-string-refused",
+      "tags": ["fail-closed:non-integer", "clause:atLeast", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "units": "007" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-not-integer" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-03-negative-zero-string-refused",
+      "tags": ["fail-closed:non-integer", "clause:atLeast", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "units": "-0" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-not-integer" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-04-whitespace-padded-integer-string-refused",
+      "tags": ["fail-closed:non-integer", "clause:atLeast", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "units": " 10 " },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-not-integer" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-05-over-18-digit-integer-string-refused",
+      "tags": ["fail-closed:non-integer", "clause:atLeast", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "units": "1000000000000000000" },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-not-integer" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-06-fractional-number-on-integer-bound-refused",
+      "tags": ["fail-closed:unexpected-type", "clause:atLeast", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "units": 12.5 },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-type-unexpected" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-07-boolean-on-allowlist-refused",
+      "tags": ["fail-closed:unexpected-type", "clause:allowList", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": "item-1", "channel": true, "units": 5 },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-type-unexpected" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-08-array-on-required-refused",
+      "tags": ["fail-closed:unexpected-type", "clause:required", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "order.submit", "classes": [] },
+        "resource": { "entityType": "Order", "id": "o1" },
+        "context": {
+          "arguments": { "sku": ["item-1", "item-2"], "units": 5 },
+          "destination": { "$type": "local" },
+          "payloadBytes": 32,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "argument-type-unexpected" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-09-negative-quantity-buyback-refused",
+      "tags": ["fail-closed:negative-quantity", "clause:quantityPerWindow", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "quota.spend", "classes": [] },
+        "resource": { "entityType": "Session", "id": "s1" },
+        "context": {
+          "arguments": { "tokens": -100 },
+          "destination": { "$type": "local" },
+          "payloadBytes": 16,
+          "now": 1000
+        },
+        "windowCounters": {
+          "token-budget": {
+            "since": 900,
+            "count": 1,
+            "quantitySince": 900,
+            "quantity": 9500,
+            "lastAt": 950
+          }
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "quantity-invalid" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-10-missing-clock-on-windowed-clause-refused",
+      "tags": ["fail-closed:no-clock", "clause:quantityPerWindow", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "quota.spend", "classes": [] },
+        "resource": { "entityType": "Session", "id": "s1" },
+        "context": {
+          "arguments": { "tokens": 50 },
+          "destination": { "$type": "local" },
+          "payloadBytes": 16
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "window-no-clock" }
+    },
+    {
+      "$type": "verdict",
+      "id": "failclosed-11-non-object-arguments-refused",
+      "tags": ["fail-closed:unexpected-type", "verdict:deny"],
+      "policyRef": "strict-types",
+      "request": {
+        "principal": { "entityType": "User", "id": "u1" },
+        "action": { "id": "quota.spend", "classes": [] },
+        "resource": { "entityType": "Session", "id": "s1" },
+        "context": {
+          "arguments": ["not-an-object"],
+          "destination": { "$type": "local" },
+          "payloadBytes": 16,
+          "now": 1000
+        }
+      },
+      "expectedVerdict": { "$type": "deny", "code": "arguments-not-object" }
+    }
+  ]
+}

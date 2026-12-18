@@ -1,0 +1,73 @@
+{
+  "formatVersion": 1,
+  "suite": "canonical-hashes",
+  "description": "Canonical JSON wire normalization, fuaran-policy-sha256-v1 domain-separated content hashes, and strict wire decode refusals.",
+  "vectors": [
+    {
+      "$type": "canonicalHash",
+      "id": "hash-01-minimal-key-and-set-ordering",
+      "tags": ["hash:canonical-roundtrip"],
+      "inputJson": "{\n  \"policyId\": \"minimal-policy\",\n  \"formatVersion\": 1,\n  \"permitUndeclared\": false,\n  \"requireApprovalClasses\": [],\n  \"principalCeilings\": [],\n  \"hostCeiling\": { \"$type\": \"bounded\", \"classes\": [\"write\", \"read\", \"read\"] },\n  \"egress\": { \"rules\": [], \"allowNonNetwork\": false, \"allowLocal\": true, \"allowAnyOrigin\": false },\n  \"actions\": [\n    { \"requireApproval\": false, \"clauses\": [], \"classes\": [\"write\"], \"actionId\": \"z.write\" },\n    { \"actionId\": \"a.read\", \"classes\": [\"read\"], \"clauses\": [], \"requireApproval\": false }\n  ]\n}",
+      "canonicalJson": "{\"actions\":[{\"actionId\":\"a.read\",\"classes\":[\"read\"],\"clauses\":[],\"requireApproval\":false},{\"actionId\":\"z.write\",\"classes\":[\"write\"],\"clauses\":[],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"bounded\",\"classes\":[\"read\",\"write\"]},\"permitUndeclared\":false,\"policyId\":\"minimal-policy\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}",
+      "expectedHash": "fuaran-policy-sha256-v1:6bc155ed2f4657690cdbf2203cbbb11de6207421a783ab042e3feae3ecef48cb"
+    },
+    {
+      "$type": "canonicalHash",
+      "id": "hash-02-control-character-hex-escaping",
+      "tags": ["hash:canonical-roundtrip", "hash:control-escape", "clause:label"],
+      "inputJson": "{\"formatVersion\":1,\"policyId\":\"control-escape-policy\",\"permitUndeclared\":false,\"hostCeiling\":{\"$type\":\"unbounded\"},\"requireApprovalClasses\":[],\"principalCeilings\":[],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"actions\":[{\"actionId\":\"log.emit\",\"classes\":[\"telemetry\"],\"requireApproval\":false,\"clauses\":[{\"$type\":\"label\",\"label\":\"audit\\tline1\\nline2\"}]}]}",
+      "canonicalJson": "{\"actions\":[{\"actionId\":\"log.emit\",\"classes\":[\"telemetry\"],\"clauses\":[{\"$type\":\"label\",\"label\":\"audit\\u0009line1\\u000aline2\"}],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"control-escape-policy\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}",
+      "expectedHash": "fuaran-policy-sha256-v1:9c3724680bbd08c0e664e4bc28eefdb8f3f9a82be02e972866d28e0910eb94f0"
+    },
+    {
+      "$type": "canonicalHash",
+      "id": "hash-03-device-integer-profile-envelope",
+      "tags": ["hash:canonical-roundtrip", "hash:device-profile"],
+      "inputJson": "{\"formatVersion\":1,\"policyId\":\"device-chiller-envelope\",\"permitUndeclared\":false,\"hostCeiling\":{\"$type\":\"bounded\",\"classes\":[\"sensor.read\",\"actuator.write\"]},\"requireApprovalClasses\":[],\"principalCeilings\":[],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"actions\":[{\"actionId\":\"chiller.setSetpoint\",\"classes\":[\"actuator.write\"],\"requireApproval\":false,\"clauses\":[{\"$type\":\"required\",\"argument\":\"setpointMilliC\"},{\"$type\":\"atLeast\",\"argument\":\"setpointMilliC\",\"limit\":-30000},{\"$type\":\"atMost\",\"argument\":\"setpointMilliC\",\"limit\":8000},{\"$type\":\"byteCeiling\",\"maxBytes\":256},{\"$type\":\"minDwell\",\"clauseId\":\"setpoint-dwell\",\"minTicks\":5000},{\"$type\":\"countPerWindow\",\"clauseId\":\"setpoint-rate\",\"maxCount\":6,\"windowTicks\":60000}]}]}",
+      "canonicalJson": "{\"actions\":[{\"actionId\":\"chiller.setSetpoint\",\"classes\":[\"actuator.write\"],\"clauses\":[{\"$type\":\"required\",\"argument\":\"setpointMilliC\"},{\"$type\":\"atLeast\",\"argument\":\"setpointMilliC\",\"limit\":-30000},{\"$type\":\"atMost\",\"argument\":\"setpointMilliC\",\"limit\":8000},{\"$type\":\"byteCeiling\",\"maxBytes\":256},{\"$type\":\"minDwell\",\"clauseId\":\"setpoint-dwell\",\"minTicks\":5000},{\"$type\":\"countPerWindow\",\"clauseId\":\"setpoint-rate\",\"maxCount\":6,\"windowTicks\":60000}],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"bounded\",\"classes\":[\"actuator.write\",\"sensor.read\"]},\"permitUndeclared\":false,\"policyId\":\"device-chiller-envelope\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}",
+      "expectedHash": "fuaran-policy-sha256-v1:dd21c231d261d4d6accfd5fd8ab5b41517f9bc951c80948b937470f93972febb"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-01-unsupported-format-version",
+      "tags": ["wire:reject"],
+      "inputJson": "{\"actions\":[],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":2,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"v2\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-02-unknown-clause-discriminator",
+      "tags": ["wire:reject"],
+      "inputJson": "{\"actions\":[{\"actionId\":\"a\",\"classes\":[],\"clauses\":[{\"$type\":\"regexMatch\",\"argument\":\"x\",\"pattern\":\".*\"}],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"bad-clause\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-03-unknown-property-fail-closed",
+      "tags": ["wire:reject"],
+      "inputJson": "{\"actions\":[{\"actionId\":\"a\",\"classes\":[],\"clauses\":[{\"$type\":\"atMost\",\"argument\":\"x\",\"limit\":10,\"extraField\":true}],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"unknown-prop\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-04-fractional-number-in-integer-clause",
+      "tags": ["wire:reject", "hash:device-profile"],
+      "inputJson": "{\"actions\":[{\"actionId\":\"a\",\"classes\":[],\"clauses\":[{\"$type\":\"atMost\",\"argument\":\"x\",\"limit\":10.5}],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"float-bound\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-05-non-positive-window-ticks",
+      "tags": ["wire:reject"],
+      "inputJson": "{\"actions\":[{\"actionId\":\"a\",\"classes\":[],\"clauses\":[{\"$type\":\"countPerWindow\",\"clauseId\":\"c1\",\"maxCount\":5,\"windowTicks\":0}],\"requireApproval\":false}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"zero-window\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-06-duplicate-action-id",
+      "tags": ["wire:reject"],
+      "inputJson": "{\"actions\":[{\"actionId\":\"dup\",\"classes\":[],\"clauses\":[],\"requireApproval\":false},{\"actionId\":\"dup\",\"classes\":[],\"clauses\":[],\"requireApproval\":true}],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":{\"$type\":\"unbounded\"},\"permitUndeclared\":false,\"policyId\":\"dup-actions\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    },
+    {
+      "$type": "decodeReject",
+      "id": "reject-07-null-token-refused",
+      "tags": ["wire:reject"],
+      "inputJson": "{\"actions\":[],\"egress\":{\"allowAnyOrigin\":false,\"allowLocal\":true,\"allowNonNetwork\":false,\"rules\":[]},\"formatVersion\":1,\"hostCeiling\":null,\"permitUndeclared\":false,\"policyId\":\"null-ceiling\",\"principalCeilings\":[],\"requireApprovalClasses\":[]}"
+    }
+  ]
+}
