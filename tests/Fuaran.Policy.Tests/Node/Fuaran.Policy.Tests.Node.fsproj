@@ -9,6 +9,8 @@
     <Compile Include="../Shared/Check.fs" />
     <Compile Include="../Shared/CorpusSuite.fs" />
     <Compile Include="../Shared/UnitTests.fs" />
+    <Compile Include="../Shared/CedarExportTests.fs" />
+    <Compile Include="../Shared/DifferentialGen.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
   <ItemGroup>

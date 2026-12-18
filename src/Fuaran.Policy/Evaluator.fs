@@ -771,7 +771,7 @@ module PolicyEvaluator =
     let toCoreGate<'Ctx, 'Decl, 'Args>
         (policy: PolicyDocument)
         (toRequest: 'Ctx -> 'Decl -> 'Args -> PolicyRequest)
-        : PolicyGate<'Ctx, 'Decl, 'Args> =
+        : Fuaran.Core.PolicyGate<'Ctx, 'Decl, 'Args> =
         {
             Policy = policy.PolicyId
             Decide =
@@ -779,3 +779,49 @@ module PolicyEvaluator =
                     let req = toRequest ctx decl args
                     evaluate policy req |> PolicyVerdict.toCoreDecision
         }
+
+    /// Compose primary evaluation with a tighten-only secondary `PolicyVerdict` gate (such as a host-side AWS Cedar or Dogwood authorizer).
+    /// Window counters advance solely when both gates admit (`Allow`).
+    let evaluateWithSecondary
+        (secondaryGate: PolicyRequest -> PolicyVerdict)
+        (policy: PolicyDocument)
+        (request: PolicyRequest)
+        : PolicyEvaluation =
+        let primaryEval = evaluateWithCounters policy request
+        let secondaryVerdict = secondaryGate request
+        let joined = PolicyVerdict.join primaryEval.Verdict secondaryVerdict
+
+        {
+            Verdict = joined
+            UpdatedCounters =
+                match joined with
+                | PolicyVerdict.Allow -> primaryEval.UpdatedCounters
+                | PolicyVerdict.NeedsApproval _
+                | PolicyVerdict.Deny _ -> request.WindowCounters
+            PolicyHash = primaryEval.PolicyHash
+        }
+
+[<RequireQualifiedAccess>]
+module PolicyGate =
+
+    /// Compose a primary `Fuaran.Core.PolicyGate` with a secondary `Fuaran.Core.PolicyGate` via monotone three-way decision join (`Allow < NeedsApproval < Deny`).
+    /// The secondary gate can tighten `Allow` to `NeedsApproval` or `Deny`, and `NeedsApproval` to `Deny`, and can never loosen a primary refusal.
+    let composeSecondary<'Ctx, 'Decl, 'Args>
+        (primary: Fuaran.Core.PolicyGate<'Ctx, 'Decl, 'Args>)
+        (secondary: Fuaran.Core.PolicyGate<'Ctx, 'Decl, 'Args>)
+        : Fuaran.Core.PolicyGate<'Ctx, 'Decl, 'Args> =
+        {
+            Policy = primary.Policy + "+" + secondary.Policy
+            Decide =
+                fun ctx decl args ->
+                    let primaryDecision = primary.Decide ctx decl args
+                    let secondaryDecision = secondary.Decide ctx decl args
+                    PolicyDecision.join primaryDecision secondaryDecision
+        }
+
+    /// Compose a primary `PolicyVerdict` gate with a tighten-only secondary `PolicyVerdict` gate via `PolicyVerdict.join`.
+    let composeSecondaryVerdict
+        (primary: PolicyRequest -> PolicyVerdict)
+        (secondary: PolicyRequest -> PolicyVerdict)
+        : PolicyRequest -> PolicyVerdict =
+        fun request -> PolicyVerdict.join (primary request) (secondary request)

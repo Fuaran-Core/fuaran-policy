@@ -15,6 +15,7 @@
     <Compile Include="Types.fs" />
     <Compile Include="Codec.fs" />
     <Compile Include="Evaluator.fs" />
+    <Compile Include="CedarExport.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FSharp.Core" />

@@ -22,7 +22,10 @@ let private allTests () =
         for (label, cases) in corpusGroups do
             yield ofCases label cases
         yield ofCases "Unit" UnitTests.cases
+        yield ofCases "CedarExport" (CedarExportTests.buildCases PackageTests.readRepoFile)
+        yield ofCases "Differential" DifferentialGen.cases
         yield ofCases "Package" PackageTests.cases
+        yield ofCases "CrossHost" CrossHostTests.cases
     ]
 
 [<EntryPoint>]

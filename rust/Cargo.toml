@@ -1,0 +1,22 @@
+[package]
+name = "fuaran-policy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Effect policy as data: canonical fuaran-policy-sha256-v1 wire codec and pure three-way evaluator (Allow, NeedsApproval, Deny) in integer-only no_std Rust with zero allocator on the device profile."
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "fuaran_policy"
+
+[features]
+default = []
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "fuaran-policy-eval"
+path = "src/cli_eval.rs"
+required-features = ["std"]

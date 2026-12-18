@@ -1,0 +1,36 @@
+{
+  "kind": "proofModules",
+  "subject": "Fuaran.Policy",
+  "$comment": "The proof leg roster: proofs/check.ps1 reads the modules it checks from this array in order. PolicyGate is a pure F* specification and theorem module (proofOnly) proving authorization, single-use digest-bound grant safety, monotone restricted-principal and secondary-gate tightening, unregistered-action default-deny, and lowered program-author ceiling enforcement.",
+  "seeding": {
+    "rule": "budgetSeconds = max(2 x the slowest observed cold-cache run, minimumBudgetSeconds), rounded up to the next 10s.",
+    "toleranceFactor": 2,
+    "minimumBudgetSeconds": 20,
+    "$comment": "Seeded from measured cold runs on the development machine with --quake 3; the model checks under the minimum floor, so its budget is 20s."
+  },
+  "cachedRead": {
+    "rule": "thresholdSeconds = about twice the slowest CACHED read you measure on the pinned prover; appliesFromFastestSeconds = three times the threshold.",
+    "thresholdSeconds": 1.0,
+    "appliesFromFastestSeconds": 3,
+    "$comment": "The kit template threshold numbers."
+  },
+  "contentionSeeding": {
+    "rule": "threshold = a number above the median ratio of a measured QUIET pass on the SLOWEST machine that runs this leg, and at or below the median ratio of the contention worth naming.",
+    "threshold": 0.8,
+    "minimumSamples": 3,
+    "minimumSeconds": 5,
+    "quietFactor": "not yet measured: one module cannot contribute the three samples a label needs",
+    "$comment": "The kit template contention numbers, kept until this leg carries at least three modules."
+  },
+  "modules": [
+    {
+      "module": "PolicyGate",
+      "kind": "proofOnly",
+      "opens": [],
+      "budgetSeconds": 20,
+      "measuredSeconds": 4,
+      "fastestSeconds": 2,
+      "note": "Mechanised model of the Fuaran.Policy three-way gate (Allow < NeedsApproval < Deny), ceiling and secondary-gate lattice join, action registration, restricted-principal and lowered program-author ceilings, fail-closed clauses, and single-use preview-digest-bound approval grants. Proves performed_effect_authorized (plus single_use_grant_no_replay), policy_join_monotone and restricted_principal_monotone, unregistered_action_refused, and lowered_program_respects_author_ceiling."
+    }
+  ]
+}

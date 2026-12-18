@@ -17,7 +17,13 @@ exitWith 1
 let private readRepoFile (relativePath: string) : string = readFileSync (relativePath, "utf8")
 
 let private run () =
-    let suites = CorpusSuite.buildCases readRepoFile @ [ "Unit", UnitTests.cases ]
+    let suites =
+        CorpusSuite.buildCases readRepoFile
+        @ [
+            "Unit", UnitTests.cases
+            "CedarExport", CedarExportTests.buildCases readRepoFile
+            "Differential", DifferentialGen.cases
+        ]
 
     let mutable failed = 0
     let mutable count = 0
