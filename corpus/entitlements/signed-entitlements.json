@@ -1,0 +1,607 @@
+{
+  "domainSeparator": "fuaran-entitlement-v1\\u0000",
+  "floor": [
+    "data.delete",
+    "data.export",
+    "data.read",
+    "verify.cold"
+  ],
+  "formatVersion": 1,
+  "keys": [
+    {
+      "algorithm": "ed25519",
+      "keyId": "approver-ed25519-1",
+      "publicKeyHex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "role": "approver"
+    },
+    {
+      "algorithm": "es256",
+      "keyId": "approver-es256-rotating",
+      "publicKeyHex": "04a1a2a3a4a5a6a7a8a9aaabacadaeafb1b2b3b4b5b6b7b8b9babbbcbdbebfc1",
+      "revokedAfter": 1700001000,
+      "role": "approver"
+    },
+    {
+      "algorithm": "ed25519",
+      "keyId": "issuer-ed25519-1",
+      "publicKeyHex": "11223344556677889900aabbccddeeff00112233445566778899aabbccddeeff",
+      "role": "issuer"
+    },
+    {
+      "algorithm": "es256",
+      "keyId": "issuer-es256-rotating",
+      "publicKeyHex": "04c1c2c3c4c5c6c7c8c9cacbcccdcecfd1d2d3d4d5d6d7d8d9dadbdcdddedfe1",
+      "revokedAfter": 1700050000,
+      "role": "issuer"
+    },
+    {
+      "algorithm": "ed25519",
+      "keyId": "worker-ed25519-1",
+      "publicKeyHex": "f1f2f3f4f5f6f7f8f9fafbfcfdfeff00112233445566778899aabbccddeeff01",
+      "role": "worker"
+    }
+  ],
+  "suite": "signed-entitlements",
+  "vectors": [
+    {
+      "description": "Active Issuer-signed entitlement grants EntitlementFloor union signed features and full signed quotas.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "analytics.export",
+          "audit.stream",
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [
+          {
+            "dimension": "rules.active",
+            "limit": 500
+          },
+          {
+            "dimension": "seats",
+            "limit": 25
+          }
+        ],
+        "phase": {
+          "$type": "active"
+        }
+      },
+      "id": "ent-01-active-union-floor-and-features",
+      "tags": [
+        "entitlement:active",
+        "floor:preserved"
+      ]
+    },
+    {
+      "description": "Entitlement at exact primary term boundary (now = expiresAt) remains Active.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700086400
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "analytics.export",
+          "audit.stream",
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [
+          {
+            "dimension": "rules.active",
+            "limit": 500
+          },
+          {
+            "dimension": "seats",
+            "limit": 25
+          }
+        ],
+        "phase": {
+          "$type": "active"
+        }
+      },
+      "id": "ent-02-active-at-exact-expiry-boundary",
+      "tags": [
+        "entitlement:active",
+        "clock:expiry-boundary"
+      ]
+    },
+    {
+      "description": "Entitlement 1 tick past expiresAt (within graceUntil) transitions to Grace, keeping floor union features, full quotas, and emitting renewal warning.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700086401
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "analytics.export",
+          "audit.stream",
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [
+          {
+            "dimension": "rules.active",
+            "limit": 500
+          },
+          {
+            "dimension": "seats",
+            "limit": 25
+          }
+        ],
+        "phase": {
+          "$type": "grace"
+        },
+        "warning": "entitlement-in-grace-period"
+      },
+      "id": "ent-03-grace-after-expiry-within-grace-until",
+      "tags": [
+        "entitlement:grace",
+        "floor:preserved"
+      ]
+    },
+    {
+      "description": "Entitlement at exact grace boundary (now = graceUntil) remains in Grace.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700691200
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "analytics.export",
+          "audit.stream",
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [
+          {
+            "dimension": "rules.active",
+            "limit": 500
+          },
+          {
+            "dimension": "seats",
+            "limit": 25
+          }
+        ],
+        "phase": {
+          "$type": "grace"
+        },
+        "warning": "entitlement-in-grace-period"
+      },
+      "id": "ent-04-grace-at-exact-grace-until-boundary",
+      "tags": [
+        "entitlement:grace",
+        "clock:grace-boundary"
+      ]
+    },
+    {
+      "description": "Entitlement past graceUntil transitions to Lapsed: paid features and paid quotas drop to zero while EntitlementFloor capabilities remain unconditionally active.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700691201
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "lapsed"
+        },
+        "warning": "entitlement-lapsed-floor-only"
+      },
+      "id": "ent-05-lapsed-after-grace-retains-floor-zeros-quotas",
+      "tags": [
+        "entitlement:lapsed",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Unprovisioned host with absent entitlement envelope enters missing-envelope while preserving EntitlementFloor.",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "missing-envelope"
+        },
+        "warning": "missing-envelope"
+      },
+      "id": "ent-06-missing-envelope-retains-floor",
+      "tags": [
+        "entitlement:missing",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Attacker supplying header alg=none with zeroed signature falls back to invalid-signature while still preserving EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"header\":{\"alg\":\"none\"},\"signature\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "invalid-signature"
+        },
+        "warning": "invalid-signature"
+      },
+      "id": "ent-07-untrusted-header-alg-none-forged-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "pin:alg-none-defeated",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Asymmetric-to-HMAC algorithm confusion on an Ed25519 Issuer key refuses as invalid-signature and preserves EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"header\":{\"alg\":\"hmac-sha256\"},\"signature\":\"35efdb503f8ec4d49b3472ec9b0b3152144a3b9d6e3d8266663dcd69fda254e3\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "invalid-signature"
+        },
+        "warning": "invalid-signature"
+      },
+      "id": "ent-08-alg-confusion-hmac-on-ed25519-kid-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "pin:alg-confusion-defeated",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Valid Issuer-signed entitlement carrying untrusted header alg=none and spoofed kid evaluates Active because KeyTable[claims.keyId] wins.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"header\":{\"alg\":\"none\",\"kid\":\"worker-ed25519-1\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "analytics.export",
+          "audit.stream",
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [
+          {
+            "dimension": "rules.active",
+            "limit": 500
+          },
+          {
+            "dimension": "seats",
+            "limit": 25
+          }
+        ],
+        "phase": {
+          "$type": "active"
+        }
+      },
+      "id": "ent-09-valid-untrusted-header-alg-ignored",
+      "tags": [
+        "entitlement:active",
+        "pin:ignores-header"
+      ]
+    },
+    {
+      "description": "Entitlement referencing unknown keyId falls back to unknown-key-id while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"unknown-issuer-77\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"48b6487f3e041275fc928dd0292fd1fb7adf5d591037ada198502572ba7543d6\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "unknown-key-id"
+        },
+        "warning": "unknown-key-id"
+      },
+      "id": "ent-10-unknown-kid-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "key:unknown",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Entitlement signed by Issuer key with revokedAfter=1700050000 evaluated at now=1700050001 falls back to key-revoked while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-es256-rotating\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"828850a1d50d17f2a189bed65cf3e08672c18d9df7f9b28d870e139410205d42\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700050001
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "key-revoked"
+        },
+        "warning": "key-revoked"
+      },
+      "id": "ent-11-revoked-issuer-key-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "key:revoked",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Entitlement signed by a Worker-role key is refused with forbidden-key-role while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"worker-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"7c301a3904b4b9d3b830f8816d54b8be465bcba1cc27be9497fe8c15cbbfabdd\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "forbidden-key-role"
+        },
+        "warning": "forbidden-key-role"
+      },
+      "id": "ent-12-worker-signed-entitlement-refused-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "role:worker-forbidden",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Entitlement signed by an Approver-role key (not Issuer) is refused with forbidden-key-role while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"approver-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"bd4f684f7d5cdf8d12c2fb853fedb87f5f861fbb44576272fb31998da71ae68e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "forbidden-key-role"
+        },
+        "warning": "forbidden-key-role"
+      },
+      "id": "ent-13-approver-signed-entitlement-refused-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "role:approver-forbidden",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Valid Issuer-signed entitlement for a different productId refuses with product-mismatch while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"other-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"8c05075e7c9ee6391c8a08af05c8c3b045f3990b0dd68a8520c2a64cf42c190f\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "product-mismatch"
+        },
+        "warning": "product-mismatch"
+      },
+      "id": "ent-14-wrong-product-id-refused-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "binding:product-id",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Signature computed under fuaran-grant-v1 prefix over entitlement claims refuses with invalid-signature while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"3a3f074dcb622f01cb7806b337f85f949550faab8eb20dc3a7b7a6727a4094cd\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "invalid-signature"
+        },
+        "warning": "invalid-signature"
+      },
+      "id": "ent-15-cross-domain-grant-preimage-refused-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "domain:cross-replay-defeated",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Future-dated entitlement presented before issuedAt - maxSkew refuses with not-yet-valid while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"f5922b9a5afd0a2f52b430887a1b572115f89fba3e02b15f25fcef99080e988e\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1699999939
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "not-yet-valid"
+        },
+        "warning": "not-yet-valid"
+      },
+      "id": "ent-16-not-yet-valid-beyond-skew-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "clock:not-yet-valid",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Authentic signature over inverted grace window (expiresAt > graceUntil) refuses with invalid-lifecycle-window while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700700000,\"features\":[\"analytics.export\",\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"rules.active\",\"limit\":500},{\"dimension\":\"seats\",\"limit\":25}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"5ea801f96f14fdf1c59e57bab5231990b7fb60c816db811a35a8d8c724281a8d\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "invalid-lifecycle-window"
+        },
+        "warning": "invalid-lifecycle-window"
+      },
+      "id": "ent-17-inverted-grace-window-refused-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "clock:inverted-grace",
+        "floor:non-lockout"
+      ]
+    },
+    {
+      "description": "Malformed entitlement JSON containing duplicate quota dimensions fails closed with malformed-envelope while retaining EntitlementFloor.",
+      "envelopeJson": "{\"claims\":{\"expiresAt\":1700086400,\"features\":[\"audit.stream\"],\"graceUntil\":1700691200,\"issuedAt\":1700000000,\"keyId\":\"issuer-ed25519-1\",\"productId\":\"policy-appliance\",\"quotas\":[{\"dimension\":\"seats\",\"limit\":10},{\"dimension\":\"seats\",\"limit\":50}],\"subjectId\":\"tenant-alpha-01\",\"termsVersion\":\"2026-01\",\"tier\":\"enterprise\"},\"signature\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "expectation": {
+        "expectedProductId": "policy-appliance",
+        "maxSkew": 60,
+        "now": 1700010000
+      },
+      "expected": {
+        "effectiveCapabilities": [
+          "data.delete",
+          "data.export",
+          "data.read",
+          "verify.cold"
+        ],
+        "effectiveQuotas": [],
+        "phase": {
+          "$type": "missingOrInvalid",
+          "reason": "malformed-envelope"
+        },
+        "warning": "malformed-envelope"
+      },
+      "id": "ent-18-malformed-duplicate-quota-dimension-retains-floor",
+      "tags": [
+        "entitlement:invalid",
+        "wire:duplicate-quota",
+        "floor:non-lockout"
+      ]
+    }
+  ]
+}

@@ -7,19 +7,24 @@ import { fileURLToPath } from "node:url";
 import {
   classifyUrl,
   composeSecondaryEvaluator,
+  conformanceTestVerifier,
   contentHash,
   contentHashOfCanonicalText,
   decodeDocument,
+  decodeKeyTable,
   decodeRequest,
   decodeWindowCounter,
   denyVerdict,
   encodeCanonical,
+  encodeGrantClaimsCanonical,
+  evaluateEntitlementJson,
   evaluateWithCounters,
   parseDocument,
   parseStrictJson,
   trySha256Hex,
+  verifyGrantJson,
 } from "../src/index.ts";
-import type { JVal, PolicyDocument, WindowCounter } from "../src/index.ts";
+import type { JVal, KeyLookup, PolicyDocument, WindowCounter } from "../src/index.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
@@ -258,7 +263,193 @@ function runCorpusAndUnitTests(): void {
     }
   }
 
-  console.log(`ts: certified ${vectorCount} corpus vector(s) bit-for-bit`);
+  // Certify capability-envelope corpora (corpus/grants/ and corpus/entitlements/)
+  const grantsRaw = readFileSync(join(corpusDir, "grants", "approval-grants.json"), "utf8");
+  const grantsParsed = parseStrictJson(grantsRaw);
+  assert(grantsParsed.ok, "parse corpus/grants/approval-grants.json");
+  const grantsMap = requireObj("approval-grants", grantsParsed.value);
+  const grantsKeysNode = grantsMap.get("keys");
+  if (!grantsKeysNode) throw new Error("approval-grants: missing keys");
+  const grantsKeys = decodeKeyTable(grantsKeysNode);
+  if (!grantsKeys.ok) throw new Error(`approval-grants keys: ${grantsKeys.error}`);
+  const grantsVecs = grantsMap.get("vectors");
+  if (!grantsVecs || grantsVecs.kind !== "arr") throw new Error("approval-grants: missing vectors");
+
+  let envelopeVectorCount = 0;
+  for (const gv of grantsVecs.items) {
+    assertGrantVector(grantsKeys.value.lookup, requireObj("grant-vector", gv));
+    envelopeVectorCount++;
+  }
+
+  const entsRaw = readFileSync(
+    join(corpusDir, "entitlements", "signed-entitlements.json"),
+    "utf8",
+  );
+  const entsParsed = parseStrictJson(entsRaw);
+  assert(entsParsed.ok, "parse corpus/entitlements/signed-entitlements.json");
+  const entsMap = requireObj("signed-entitlements", entsParsed.value);
+  const entsKeysNode = entsMap.get("keys");
+  if (!entsKeysNode) throw new Error("signed-entitlements: missing keys");
+  const entsKeys = decodeKeyTable(entsKeysNode);
+  if (!entsKeys.ok) throw new Error(`signed-entitlements keys: ${entsKeys.error}`);
+  const entsFloor = requireStrList("signed-entitlements", "floor", entsMap);
+  const entsVecs = entsMap.get("vectors");
+  if (!entsVecs || entsVecs.kind !== "arr") {
+    throw new Error("signed-entitlements: missing vectors");
+  }
+
+  for (const ev of entsVecs.items) {
+    assertEntitlementVector(entsFloor, entsKeys.value.lookup, requireObj("ent-vector", ev));
+    envelopeVectorCount++;
+  }
+
+  console.log(
+    `ts: certified ${vectorCount} policy corpus vector(s) and ${envelopeVectorCount} capability-envelope vector(s) bit-for-bit`,
+  );
+}
+
+function requireIntField(what: string, key: string, m: Map<string, JVal>): bigint {
+  const v = m.get(key);
+  if (!v) throw new Error(`${what}.${key}: missing integer`);
+  if (v.kind === "int") return v.value;
+  if (v.kind === "float" && Number.isInteger(v.value)) return BigInt(v.value);
+  throw new Error(`${what}.${key}: expected integer`);
+}
+
+function assertGrantVector(lookup: KeyLookup, vm: Map<string, JVal>): void {
+  const vid = requireStr("grant", "id", vm);
+  const envelopeJson = requireStr(vid, "envelopeJson", vm);
+  const expCtxNode = vm.get("expectation");
+  if (!expCtxNode) throw new Error(`${vid}: missing expectation`);
+  const expCtx = requireObj(`${vid}.expectation`, expCtxNode);
+  const observed = new Set(requireStrList(`${vid}.expectation`, "observedNonces", expCtx));
+
+  const res = verifyGrantJson(
+    lookup,
+    conformanceTestVerifier,
+    {
+      requestDigest: requireStr(vid, "requestDigest", expCtx),
+      policyHash: requireStr(vid, "policyHash", expCtx),
+      scope: requireStr(vid, "scope", expCtx),
+      now: requireIntField(vid, "now", expCtx),
+      maxSkew: requireIntField(vid, "maxSkew", expCtx),
+      nonceObserved: (n) => observed.has(n),
+    },
+    envelopeJson,
+  );
+
+  const expNode = vm.get("expected");
+  if (!expNode) throw new Error(`${vid}: missing expected`);
+  const expMap = requireObj(`${vid}.expected`, expNode);
+  const expTag = requireStr(vid, "$type", expMap);
+  assertEqual(res.$type, expTag, `${vid} grant result $type`);
+
+  if (expTag === "verified" && res.$type === "verified") {
+    assertEqual(
+      res.grant.approverKeyId,
+      requireStr(vid, "approverKeyId", expMap),
+      `${vid} approverKeyId`,
+    );
+    assertEqual(res.grant.algorithm, requireStr(vid, "algorithm", expMap), `${vid} algorithm`);
+    if (expMap.has("canonicalClaimsJson")) {
+      const canon = encodeGrantClaimsCanonical(res.grant.claims);
+      if (!canon.ok) throw new Error(`${vid} canonicalClaims: ${canon.error}`);
+      assertEqual(
+        canon.value,
+        requireStr(vid, "canonicalClaimsJson", expMap),
+        `${vid} canonicalClaimsJson`,
+      );
+    }
+  } else if (expTag === "refused" && res.$type === "refused") {
+    assertEqual(res.reason, requireStr(vid, "reason", expMap), `${vid} refusal reason`);
+  }
+}
+
+function assertEntitlementVector(
+  floor: readonly string[],
+  lookup: KeyLookup,
+  vm: Map<string, JVal>,
+): void {
+  const vid = requireStr("entitlement", "id", vm);
+  const envNode = vm.get("envelopeJson");
+  let envelopeJson: string | undefined;
+  if (envNode !== undefined) {
+    if (envNode.kind !== "str") throw new Error(`${vid}.envelopeJson: expected string`);
+    envelopeJson = envNode.value;
+  }
+
+  const expCtxNode = vm.get("expectation");
+  if (!expCtxNode) throw new Error(`${vid}: missing expectation`);
+  const expCtx = requireObj(`${vid}.expectation`, expCtxNode);
+
+  const evalRes = evaluateEntitlementJson(
+    floor,
+    lookup,
+    conformanceTestVerifier,
+    {
+      expectedProductId: requireStr(vid, "expectedProductId", expCtx),
+      now: requireIntField(vid, "now", expCtx),
+      maxSkew: requireIntField(vid, "maxSkew", expCtx),
+    },
+    envelopeJson,
+  );
+
+  // Every evaluation MUST preserve every capability in floor
+  for (const fc of floor) {
+    assert(evalRes.effectiveCapabilities.includes(fc), `${vid} floor preserved '${fc}'`);
+  }
+
+  const expNode = vm.get("expected");
+  if (!expNode) throw new Error(`${vid}: missing expected`);
+  const expMap = requireObj(`${vid}.expected`, expNode);
+
+  const expPhaseNode = expMap.get("phase");
+  if (!expPhaseNode) throw new Error(`${vid}: missing expected.phase`);
+  const expPhase = requireObj(`${vid}.expected.phase`, expPhaseNode);
+  const expPhaseTag = requireStr(vid, "$type", expPhase);
+  assertEqual(evalRes.phase.$type, expPhaseTag, `${vid} phase $type`);
+  if (expPhaseTag === "missingOrInvalid" && evalRes.phase.$type === "missingOrInvalid") {
+    assertEqual(
+      evalRes.phase.reason,
+      requireStr(vid, "reason", expPhase),
+      `${vid} invalid reason`,
+    );
+  }
+
+  const expCaps = requireStrList(vid, "effectiveCapabilities", expMap);
+  assertEqual(
+    JSON.stringify(evalRes.effectiveCapabilities),
+    JSON.stringify(expCaps),
+    `${vid} effectiveCapabilities`,
+  );
+
+  const expQuotasNode = expMap.get("effectiveQuotas");
+  if (!expQuotasNode || expQuotasNode.kind !== "arr") {
+    throw new Error(`${vid}: missing expected.effectiveQuotas`);
+  }
+  const expQuotas = expQuotasNode.items.map((qv, qi) => {
+    const qm = requireObj(`${vid}.effectiveQuotas[${qi}]`, qv);
+    return {
+      dimension: requireStr(vid, "dimension", qm),
+      limit: requireIntField(vid, "limit", qm).toString(),
+    };
+  });
+  const actQuotas = evalRes.effectiveQuotas.map((q) => ({
+    dimension: q.dimension,
+    limit: q.limit.toString(),
+  }));
+  assertEqual(JSON.stringify(actQuotas), JSON.stringify(expQuotas), `${vid} effectiveQuotas`);
+
+  const expWarnNode = expMap.get("warning");
+  const expWarning =
+    expWarnNode === undefined
+      ? undefined
+      : expWarnNode.kind === "str"
+        ? expWarnNode.value
+        : (() => {
+            throw new Error(`${vid}.warning: expected string`);
+          })();
+  assertEqual(evalRes.warning, expWarning, `${vid} warning`);
 }
 
 function runBatchDifferential(jsonlPath: string): void {
@@ -335,12 +526,48 @@ function runBatchDifferential(jsonlPath: string): void {
   console.log(`ts: certified ${count} differential vector(s) bit-for-bit`);
 }
 
+function runEnvelopesBatchDifferential(jsonlPath: string): void {
+  const raw = readFileSync(jsonlPath, "utf8");
+  const lines = raw.split(/\r?\n/);
+  let count = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed === "") continue;
+    const parsed = parseStrictJson(trimmed);
+    if (!parsed.ok) throw new Error(`line ${i + 1}: JSON parse error: ${parsed.error}`);
+    const row = requireObj(`line ${i + 1}`, parsed.value);
+    const id = requireStr(`line ${i + 1}`, "id", row);
+    const kind = requireStr(id, "kind", row);
+    const keysNode = row.get("keys");
+    if (!keysNode) throw new Error(`${id}: missing keys`);
+    const keysRes = decodeKeyTable(keysNode);
+    if (!keysRes.ok) throw new Error(`${id}: decodeKeyTable: ${keysRes.error}`);
+
+    if (kind === "grant") {
+      assertGrantVector(keysRes.value.lookup, row);
+    } else if (kind === "entitlement") {
+      const floor = requireStrList(id, "floor", row);
+      assertEntitlementVector(floor, keysRes.value.lookup, row);
+    } else {
+      throw new Error(`${id}: unknown envelope differential kind '${kind}'`);
+    }
+    count++;
+  }
+
+  console.log(`ts: certified ${count} capability-envelope differential vector(s) bit-for-bit`);
+}
+
 const args = process.argv.slice(2);
 if (args.length === 0 || args[0] === "--corpus") {
   runCorpusAndUnitTests();
 } else if (args[0] === "--batch" && args.length === 2) {
   runBatchDifferential(args[1]);
+} else if (args[0] === "--envelopes-batch" && args.length === 2) {
+  runEnvelopesBatchDifferential(args[1]);
 } else {
-  console.error("usage: node --experimental-strip-types ./test/runner.ts [--corpus | --batch <file.jsonl>]");
+  console.error(
+    "usage: node --experimental-strip-types ./test/runner.ts [--corpus | --batch <file.jsonl> | --envelopes-batch <file.jsonl>]",
+  );
   process.exit(2);
 }

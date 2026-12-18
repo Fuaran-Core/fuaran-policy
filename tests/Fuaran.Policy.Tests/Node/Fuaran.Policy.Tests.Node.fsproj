@@ -11,6 +11,7 @@
     <Compile Include="../Shared/UnitTests.fs" />
     <Compile Include="../Shared/CedarExportTests.fs" />
     <Compile Include="../Shared/DifferentialGen.fs" />
+    <Compile Include="../CapabilityEnvelopesTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
   <ItemGroup>

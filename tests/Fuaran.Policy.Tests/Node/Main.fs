@@ -19,10 +19,13 @@ let private readRepoFile (relativePath: string) : string = readFileSync (relativ
 let private run () =
     let suites =
         CorpusSuite.buildCases readRepoFile
+        @ CapabilityEnvelopesTests.buildCorpusCases readRepoFile
         @ [
             "Unit", UnitTests.cases
+            "CapabilityEnvelopes.Unit", CapabilityEnvelopesTests.unitCases
             "CedarExport", CedarExportTests.buildCases readRepoFile
             "Differential", DifferentialGen.cases
+            "CapabilityEnvelopes.Differential", CapabilityEnvelopesTests.differentialCases
         ]
 
     let mutable failed = 0

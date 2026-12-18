@@ -4,11 +4,12 @@ Effect policy as data, with a canonical content-addressed wire format (`fuaran-p
 
 ## Layout
 
-- [`spec/POLICY_SPEC.md`](spec/POLICY_SPEC.md) — Normative policy document, request, three-way verdict, fail-closed argument parsing, fixed-window limit, and content-address specification.
+- [`spec/POLICY_SPEC.md`](spec/POLICY_SPEC.md) and [`spec/CAPABILITY_ENVELOPES.md`](spec/CAPABILITY_ENVELOPES.md) — Normative policy document, three-way verdict, content-address (`fuaran-policy-sha256-v1`), and offline `kid`-pinned capability-envelope (`ApprovalGrant` under `fuaran-grant-v1` and `SignedEntitlement` under `fuaran-entitlement-v1` with `EntitlementFloor`) specifications.
 - [`spec/policy-document.schema.json`](spec/policy-document.schema.json) and [`spec/verdict-corpus.schema.json`](spec/verdict-corpus.schema.json) — Draft 2020-12 JSON Schemas for canonical policy documents and conformance vector suites.
-- [`corpus/`](corpus/) — Machine-checkable conformance vectors covering canonical SHA-256 content hashes, stateless argument clauses, egress destinations, fail-closed type and parse refusals, windowed count/quantity/dwell limits, and three-way digest-bound approval grants.
-- [`src/Fuaran.Policy/`](src/Fuaran.Policy/) — F# / Fable-clean types, strict wire codec, `fuaran-policy-sha256-v1` content addressing, pure three-way evaluator, and `Fuaran.Core` `PolicyGate` adapter.
-- [`tests/Fuaran.Policy.Tests/`](tests/Fuaran.Policy.Tests/) — Expecto (.NET 10) and Fable (Node 22) test suites certifying the codec, schema invariants, package dependency boundary, and conformance corpus.
+- [`corpus/`](corpus/) — Machine-checkable conformance vectors covering canonical SHA-256 content hashes, stateless argument clauses, egress destinations, fail-closed type and parse refusals, windowed count/quantity/dwell limits, three-way digest-bound approval grants, golden Cedar/Dogwood exports (`corpus/cedar/`), and detached capability envelopes (`corpus/grants/`, `corpus/entitlements/`).
+- [`src/Fuaran.Policy/`](src/Fuaran.Policy/), [`rust/`](rust/), and [`ts/`](ts/) — F# / Fable-clean, `#![no_std]` zero-allocator Rust, and zero-dependency TypeScript evaluators and capability-envelope verifiers.
+- [`proofs/`](proofs/) — Mechanised F\* proofs (`PolicyGate.fst` and `EntitlementFloor.fst`) verified under the pinned F\* prover (`proofs/check.ps1`).
+- [`tests/Fuaran.Policy.Tests/`](tests/Fuaran.Policy.Tests/) — Expecto (.NET 10) and Fable (Node 22) test suites certifying the codecs, package dependency boundary, conformance corpora, and four-host differential suites.
 
 ## Verification
 

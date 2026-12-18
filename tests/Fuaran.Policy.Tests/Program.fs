@@ -18,14 +18,27 @@ let private ofCases (label: string) (cases: Case list) =
 let private allTests () =
     let corpusGroups = CorpusSuite.buildCases PackageTests.readRepoFile
 
+    let envelopeCorpusGroups =
+        CapabilityEnvelopesTests.buildCorpusCases PackageTests.readRepoFile
+
     testList "Fuaran.Policy" [
         for (label, cases) in corpusGroups do
             yield ofCases label cases
+        for (label, cases) in envelopeCorpusGroups do
+            yield ofCases label cases
         yield ofCases "Unit" UnitTests.cases
+        yield ofCases "CapabilityEnvelopes.Unit" CapabilityEnvelopesTests.unitCases
         yield ofCases "CedarExport" (CedarExportTests.buildCases PackageTests.readRepoFile)
         yield ofCases "Differential" DifferentialGen.cases
+        yield ofCases "CapabilityEnvelopes.Differential" CapabilityEnvelopesTests.differentialCases
         yield ofCases "Package" PackageTests.cases
-        yield ofCases "CrossHost" CrossHostTests.cases
+        yield
+            testSequenced (
+                testList "CrossHostSuites" [
+                    ofCases "CrossHost" CrossHostTests.cases
+                    ofCases "CapabilityEnvelopes.CrossHost" CapabilityEnvelopesTests.crossHostCases
+                ]
+            )
     ]
 
 [<EntryPoint>]

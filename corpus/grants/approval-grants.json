@@ -1,0 +1,512 @@
+{
+  "domainSeparator": "fuaran-grant-v1\\u0000",
+  "formatVersion": 1,
+  "keys": [
+    {
+      "algorithm": "ed25519",
+      "keyId": "approver-ed25519-1",
+      "publicKeyHex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "role": "approver"
+    },
+    {
+      "algorithm": "es256",
+      "keyId": "approver-es256-rotating",
+      "publicKeyHex": "04a1a2a3a4a5a6a7a8a9aaabacadaeafb1b2b3b4b5b6b7b8b9babbbcbdbebfc1",
+      "revokedAfter": 1700001000,
+      "role": "approver"
+    },
+    {
+      "algorithm": "ed25519",
+      "keyId": "issuer-ed25519-1",
+      "publicKeyHex": "11223344556677889900aabbccddeeff00112233445566778899aabbccddeeff",
+      "role": "issuer"
+    },
+    {
+      "algorithm": "es256",
+      "keyId": "issuer-es256-rotating",
+      "publicKeyHex": "04c1c2c3c4c5c6c7c8c9cacbcccdcecfd1d2d3d4d5d6d7d8d9dadbdcdddedfe1",
+      "revokedAfter": 1700050000,
+      "role": "issuer"
+    },
+    {
+      "algorithm": "ed25519",
+      "keyId": "worker-ed25519-1",
+      "publicKeyHex": "f1f2f3f4f5f6f7f8f9fafbfcfdfeff00112233445566778899aabbccddeeff01",
+      "role": "worker"
+    }
+  ],
+  "suite": "approval-grants",
+  "vectors": [
+    {
+      "description": "Valid Approver-signed Ed25519 grant within clock window with unconsumed nonce.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "verified",
+        "algorithm": "ed25519",
+        "approverKeyId": "approver-ed25519-1",
+        "canonicalClaimsJson": "{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"}"
+      },
+      "id": "grant-01-valid-ed25519",
+      "tags": [
+        "grant:accepted",
+        "pin:ed25519"
+      ]
+    },
+    {
+      "description": "Untrusted header declaring alg=none and spoofed worker kid is completely ignored when pinned Approver key signature verifies.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"header\":{\"alg\":\"none\",\"kid\":\"worker-ed25519-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "verified",
+        "algorithm": "ed25519",
+        "approverKeyId": "approver-ed25519-1",
+        "canonicalClaimsJson": "{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"}"
+      },
+      "id": "grant-02-valid-untrusted-header-alg-none-ignored",
+      "tags": [
+        "grant:accepted",
+        "pin:ignores-header"
+      ]
+    },
+    {
+      "description": "Attacker supplying header alg=none with zeroed signature bytes is refused as invalid-signature.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"header\":{\"alg\":\"none\"},\"signature\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "invalid-signature"
+      },
+      "id": "grant-03-refused-header-alg-none-forged-sig",
+      "tags": [
+        "grant:refused",
+        "pin:alg-none-defeated"
+      ]
+    },
+    {
+      "description": "Algorithm confusion attack signing with hmac-sha256 under an Ed25519 Approver public key is refused because KeyTable pins ed25519.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"header\":{\"alg\":\"hmac-sha256\"},\"signature\":\"c448c7c43020edc657bee4936c66f50501d700dfec3a756d401913848f38245a\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "invalid-signature"
+      },
+      "id": "grant-04-refused-alg-confusion-hmac-on-ed25519-kid",
+      "tags": [
+        "grant:refused",
+        "pin:alg-confusion-defeated"
+      ]
+    },
+    {
+      "description": "Grant referencing an approverKeyId absent from KeyTable refuses with unknown-key-id.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"unknown-approver-99\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"cc00d46384a72156f47c9bb27660385bc1fb1236b222af5319ddb682ec7b61f2\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "unknown-key-id"
+      },
+      "id": "grant-05-refused-unknown-kid",
+      "tags": [
+        "grant:refused",
+        "key:unknown"
+      ]
+    },
+    {
+      "description": "Rotating ES256 Approver key with revokedAfter=1700001000 remains valid at exact cutoff now=1700001000.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-es256-rotating\",\"expiresAt\":1700001200,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"e6deb6092eab9d6f9598fe6e29f777241d5f40c6b0757cb7e42592733d4774be\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700001000,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "verified",
+        "algorithm": "es256",
+        "approverKeyId": "approver-es256-rotating",
+        "canonicalClaimsJson": "{\"approverKeyId\":\"approver-es256-rotating\",\"expiresAt\":1700001200,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"}"
+      },
+      "id": "grant-06-valid-at-revoked-after-boundary",
+      "tags": [
+        "grant:accepted",
+        "key:revocation-boundary"
+      ]
+    },
+    {
+      "description": "Rotating ES256 Approver key with revokedAfter=1700001000 is refused at now=1700001001 (now > revokedAfter).",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-es256-rotating\",\"expiresAt\":1700001200,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"e6deb6092eab9d6f9598fe6e29f777241d5f40c6b0757cb7e42592733d4774be\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700001001,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "key-revoked"
+      },
+      "id": "grant-07-refused-after-revoked-after-cutoff",
+      "tags": [
+        "grant:refused",
+        "key:revoked"
+      ]
+    },
+    {
+      "description": "Grant cryptographically signed by a Worker-role key is strictly refused with forbidden-key-role.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"worker-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"58c5b4e88ff65918b147c3246e718c1b2717a85e946e7de368578c6483b47332\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "forbidden-key-role"
+      },
+      "id": "grant-08-refused-worker-signed",
+      "tags": [
+        "grant:refused",
+        "role:worker-forbidden"
+      ]
+    },
+    {
+      "description": "Grant signed by an entitlement Issuer-role key (not Approver) is refused with forbidden-key-role.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"issuer-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"a8f9f3d458bc2853b3f3cde52c19f01a6266e60a13ccd94bfc95c4b8097ff6f3\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "forbidden-key-role"
+      },
+      "id": "grant-09-refused-issuer-signed",
+      "tags": [
+        "grant:refused",
+        "role:issuer-forbidden"
+      ]
+    },
+    {
+      "description": "Signature computed under the fuaran-entitlement-v1 domain prefix over identical canonical JSON refuses under fuaran-grant-v1.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"e834abcb2d4095f847cc446b84c8e32b5837546fd601193dc69a572fdd13baab\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "invalid-signature"
+      },
+      "id": "grant-10-refused-cross-domain-entitlement-preimage",
+      "tags": [
+        "grant:refused",
+        "domain:cross-replay-defeated"
+      ]
+    },
+    {
+      "description": "Validly signed grant presented for a different requestDigest refuses with request-digest-mismatch.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:0000b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "request-digest-mismatch"
+      },
+      "id": "grant-11-refused-wrong-request-digest",
+      "tags": [
+        "grant:refused",
+        "binding:request-digest"
+      ]
+    },
+    {
+      "description": "Validly signed grant presented against a different policyHash refuses with policy-hash-mismatch.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:999990218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "policy-hash-mismatch"
+      },
+      "id": "grant-12-refused-wrong-policy-hash",
+      "tags": [
+        "grant:refused",
+        "binding:policy-hash"
+      ]
+    },
+    {
+      "description": "Validly signed grant presented outside its signed scope refuses with scope-mismatch.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-2"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "scope-mismatch"
+      },
+      "id": "grant-13-refused-wrong-scope",
+      "tags": [
+        "grant:refused",
+        "binding:scope"
+      ]
+    },
+    {
+      "description": "Presenting a previously observed single-use nonce refuses with nonce-replayed.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000",
+          "grant-nonce-001"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "nonce-replayed"
+      },
+      "id": "grant-14-refused-replayed-nonce",
+      "tags": [
+        "grant:refused",
+        "replay:nonce"
+      ]
+    },
+    {
+      "description": "Grant presented at exact negative clock-skew boundary (now = issuedAt - maxSkew) is accepted.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1699999970,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "verified",
+        "algorithm": "ed25519",
+        "approverKeyId": "approver-ed25519-1",
+        "canonicalClaimsJson": "{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"}"
+      },
+      "id": "grant-15-valid-within-negative-clock-skew",
+      "tags": [
+        "grant:accepted",
+        "clock:negative-skew"
+      ]
+    },
+    {
+      "description": "Grant presented 1 tick before issuedAt - maxSkew refuses with not-yet-valid.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1699999969,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "not-yet-valid"
+      },
+      "id": "grant-16-refused-not-yet-valid-beyond-skew",
+      "tags": [
+        "grant:refused",
+        "clock:not-yet-valid"
+      ]
+    },
+    {
+      "description": "Grant presented at exact positive clock-skew boundary (now = expiresAt + maxSkew) is accepted.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000630,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "verified",
+        "algorithm": "ed25519",
+        "approverKeyId": "approver-ed25519-1",
+        "canonicalClaimsJson": "{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"}"
+      },
+      "id": "grant-17-valid-within-positive-clock-skew",
+      "tags": [
+        "grant:accepted",
+        "clock:positive-skew"
+      ]
+    },
+    {
+      "description": "Grant presented 1 tick past expiresAt + maxSkew refuses with expired.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"d8a4edeade0b6660054f385b481efce6c755e6fa214610dabafedeefefb9b95c\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000631,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "expired"
+      },
+      "id": "grant-18-refused-expired-beyond-skew",
+      "tags": [
+        "grant:refused",
+        "clock:expired"
+      ]
+    },
+    {
+      "description": "Grant signed with inverted clock window (issuedAt > expiresAt) refuses with invalid-clock-window.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000700,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\"},\"signature\":\"38b75349b1efa8e1cd43a5334e40d7e61f4cd822b6a01c15ca30bfb6f7766644\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000650,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "invalid-clock-window"
+      },
+      "id": "grant-19-refused-inverted-clock-window",
+      "tags": [
+        "grant:refused",
+        "clock:inverted"
+      ]
+    },
+    {
+      "description": "Envelope carrying an unknown closed-schema property fails closed with malformed-envelope.",
+      "envelopeJson": "{\"claims\":{\"approverKeyId\":\"approver-ed25519-1\",\"expiresAt\":1700000600,\"issuedAt\":1700000000,\"nonce\":\"grant-nonce-001\",\"policyHash\":\"fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef\",\"requestDigest\":\"sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\",\"scope\":\"payments.transfer:Account::acct-1\",\"unexpectedExtra\":\"forbidden\"},\"signature\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "expectation": {
+        "maxSkew": 30,
+        "now": 1700000100,
+        "observedNonces": [
+          "grant-nonce-spent-000"
+        ],
+        "policyHash": "fuaran-policy-sha256-v1:4a5d90218c34e6f71b2209cd435e7890ab12cd34ef5678901234567890abcdef",
+        "requestDigest": "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
+        "scope": "payments.transfer:Account::acct-1"
+      },
+      "expected": {
+        "$type": "refused",
+        "reason": "malformed-envelope"
+      },
+      "id": "grant-20-refused-malformed-closed-schema",
+      "tags": [
+        "grant:refused",
+        "wire:closed-schema"
+      ]
+    }
+  ]
+}

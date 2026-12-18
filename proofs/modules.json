@@ -31,6 +31,15 @@
       "measuredSeconds": 4,
       "fastestSeconds": 2,
       "note": "Mechanised model of the Fuaran.Policy three-way gate (Allow < NeedsApproval < Deny), ceiling and secondary-gate lattice join, action registration, restricted-principal and lowered program-author ceilings, fail-closed clauses, and single-use preview-digest-bound approval grants. Proves performed_effect_authorized (plus single_use_grant_no_replay), policy_join_monotone and restricted_principal_monotone, unregistered_action_refused, and lowered_program_respects_author_ceiling."
+    },
+    {
+      "module": "EntitlementFloor",
+      "kind": "proofOnly",
+      "opens": [],
+      "budgetSeconds": 20,
+      "measuredSeconds": 4,
+      "fastestSeconds": 2,
+      "note": "Mechanised model of Fuaran.Policy offline kid-pinned capability envelopes (ApprovalGrant under fuaran-grant-v1 and SignedEntitlement under fuaran-entitlement-v1), role separation (Approver, Issuer, Worker), and the ungovernable EntitlementFloor non-lockout guarantee. Proves pin_ignores_untrusted_header_alg, grant_refuses_worker_and_mismatched_digest, and entitlement_floor_preserved_in_all_phases."
     }
   ]
 }

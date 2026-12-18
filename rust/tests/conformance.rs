@@ -405,3 +405,252 @@ fn device_profile_fixed_stack_arena_evaluates_without_heap() {
     }
 }
 
+#[test]
+fn capability_envelopes_corpora_and_no_std_stack_conformance() {
+    use fuaran_policy::envelopes::{
+        ApprovalGrantExpectation, DEFAULT_SOVEREIGNTY_FLOOR, EntitlementExpectation,
+        EntitlementPhase, GrantVerificationResult, KeyEntry, OwnedKeyEntry,
+        conformance_test_verifier, decode_key_entry_node, evaluate_entitlement_json, lookup_key,
+        validate_key_table, verify_grant_json, write_canonical_grant_claims,
+    };
+    use fuaran_policy::json::FixedArenaStorage;
+    use fuaran_policy::sha256::SliceSink;
+
+    let mut heap = HeapArena::new();
+
+    // 1. ApprovalGrant corpus (`corpus/grants/approval-grants.json`)
+    let grants_raw = fs::read(corpus_dir().join("grants/approval-grants.json"))
+        .expect("read approval-grants.json");
+    {
+        let mut arena = heap.arena();
+        let root = parse_json_bytes(&grants_raw, &mut arena).expect("parse approval-grants.json");
+        let keys_idx = find_obj_field(&arena, root, "keys").expect("keys field");
+        let JNode::Arr {
+            start: ks,
+            len: kl,
+        } = arena.node(keys_idx)
+        else {
+            panic!("keys must be array");
+        };
+        let key_nodes = arena.arr_slice(ks, kl);
+        let mut owned_keys = [OwnedKeyEntry::empty(); 16];
+        for (i, &kn) in key_nodes.iter().enumerate() {
+            decode_key_entry_node(&arena, kn, &mut owned_keys[i]).expect("decode key entry");
+        }
+        let entries: Vec<KeyEntry<'_>> = (0..key_nodes.len())
+            .map(|i| owned_keys[i].as_entry())
+            .collect();
+        validate_key_table(&entries).expect("validate key table");
+        let key_lookup = |kid: &str| lookup_key(&entries, kid);
+
+        let vecs_idx = find_obj_field(&arena, root, "vectors").expect("vectors field");
+        let JNode::Arr {
+            start: vs,
+            len: vl,
+        } = arena.node(vecs_idx)
+        else {
+            panic!("vectors must be array");
+        };
+        let vec_items: Vec<u32> = arena.arr_slice(vs, vl).to_vec();
+        assert_eq!(vec_items.len(), 20, "expected 20 grant corpus vectors");
+
+        for v_idx in vec_items {
+            let vid = get_str(&arena, v_idx, "id");
+            let env_json = get_str(&arena, v_idx, "envelopeJson").as_bytes().to_vec();
+            let exp_ctx = find_obj_field(&arena, v_idx, "expectation").expect("expectation");
+            let observed = get_str_vec(&arena, exp_ctx, "observedNonces");
+            let req_digest = get_str(&arena, exp_ctx, "requestDigest").to_owned();
+            let pol_hash = get_str(&arena, exp_ctx, "policyHash").to_owned();
+            let scope = get_str(&arena, exp_ctx, "scope").to_owned();
+            let now = get_int64(&arena, exp_ctx, "now");
+            let max_skew = get_int64(&arena, exp_ctx, "maxSkew");
+
+            let expected_node = find_obj_field(&arena, v_idx, "expected").expect("expected");
+            let exp_tag = get_str(&arena, expected_node, "$type");
+
+            // Evaluate on a purely stack-allocated `FixedArenaStorage` with zero heap allocation!
+            let mut stack_storage = FixedArenaStorage::<8192, 256, 256, 256>::new();
+            let mut stack_arena = stack_storage.arena();
+            let expectation = ApprovalGrantExpectation {
+                request_digest: &req_digest,
+                policy_hash: &pol_hash,
+                scope: &scope,
+                now,
+                max_skew,
+                nonce_observed: |n: &str| observed.iter().any(|o| o == n),
+            };
+            let result = verify_grant_json(
+                &mut stack_arena,
+                &key_lookup,
+                conformance_test_verifier,
+                &expectation,
+                &env_json,
+            );
+
+            match (exp_tag, result) {
+                ("verified", GrantVerificationResult::Verified(vg)) => {
+                    assert_eq!(
+                        vg.approver_key_id,
+                        get_str(&arena, expected_node, "approverKeyId"),
+                        "{vid}: approverKeyId"
+                    );
+                    assert_eq!(
+                        vg.algorithm.wire_name(),
+                        get_str(&arena, expected_node, "algorithm"),
+                        "{vid}: algorithm"
+                    );
+                    if find_obj_field(&arena, expected_node, "canonicalClaimsJson").is_some() {
+                        let mut cbuf = [0u8; 2048];
+                        let mut sink = SliceSink::new(&mut cbuf);
+                        write_canonical_grant_claims(&vg.claims, &mut sink)
+                            .expect("canonical claims");
+                        assert_eq!(
+                            sink.as_str().expect("utf8"),
+                            get_str(&arena, expected_node, "canonicalClaimsJson"),
+                            "{vid}: canonicalClaimsJson"
+                        );
+                    }
+                }
+                ("refused", GrantVerificationResult::Refused(reason)) => {
+                    assert_eq!(
+                        reason.code(),
+                        get_str(&arena, expected_node, "reason"),
+                        "{vid}: refusal reason"
+                    );
+                }
+                (_, other) => panic!("{vid}: unexpected grant result {other:?} vs {exp_tag}"),
+            }
+        }
+    }
+
+    // 2. SignedEntitlement corpus (`corpus/entitlements/signed-entitlements.json`)
+    let ents_raw = fs::read(corpus_dir().join("entitlements/signed-entitlements.json"))
+        .expect("read signed-entitlements.json");
+    {
+        let mut arena = heap.arena();
+        let root =
+            parse_json_bytes(&ents_raw, &mut arena).expect("parse signed-entitlements.json");
+        let keys_idx = find_obj_field(&arena, root, "keys").expect("keys field");
+        let JNode::Arr {
+            start: ks,
+            len: kl,
+        } = arena.node(keys_idx)
+        else {
+            panic!("keys must be array");
+        };
+        let key_nodes = arena.arr_slice(ks, kl);
+        let mut owned_keys = [OwnedKeyEntry::empty(); 16];
+        for (i, &kn) in key_nodes.iter().enumerate() {
+            decode_key_entry_node(&arena, kn, &mut owned_keys[i]).expect("decode key entry");
+        }
+        let entries: Vec<KeyEntry<'_>> = (0..key_nodes.len())
+            .map(|i| owned_keys[i].as_entry())
+            .collect();
+        validate_key_table(&entries).expect("validate key table");
+        let key_lookup = |kid: &str| lookup_key(&entries, kid);
+
+        let floor_vec = get_str_vec(&arena, root, "floor");
+        assert_eq!(floor_vec, DEFAULT_SOVEREIGNTY_FLOOR);
+
+        let vecs_idx = find_obj_field(&arena, root, "vectors").expect("vectors field");
+        let JNode::Arr {
+            start: vs,
+            len: vl,
+        } = arena.node(vecs_idx)
+        else {
+            panic!("vectors must be array");
+        };
+        let vec_items: Vec<u32> = arena.arr_slice(vs, vl).to_vec();
+        assert_eq!(vec_items.len(), 18, "expected 18 entitlement corpus vectors");
+
+        for v_idx in vec_items {
+            let vid = get_str(&arena, v_idx, "id");
+            let env_opt: Option<Vec<u8>> = find_obj_field(&arena, v_idx, "envelopeJson").map(|_| {
+                get_str(&arena, v_idx, "envelopeJson").as_bytes().to_vec()
+            });
+            let exp_ctx = find_obj_field(&arena, v_idx, "expectation").expect("expectation");
+            let expected_product_id = get_str(&arena, exp_ctx, "expectedProductId").to_owned();
+            let now = get_int64(&arena, exp_ctx, "now");
+            let max_skew = get_int64(&arena, exp_ctx, "maxSkew");
+
+            let expected_node = find_obj_field(&arena, v_idx, "expected").expect("expected");
+            let phase_node = find_obj_field(&arena, expected_node, "phase").expect("phase");
+            let exp_phase_tag = get_str(&arena, phase_node, "$type");
+            let exp_caps = get_str_vec(&arena, expected_node, "effectiveCapabilities");
+
+            // Evaluate on purely stack-allocated `FixedArenaStorage`!
+            let mut stack_storage = FixedArenaStorage::<8192, 256, 256, 256>::new();
+            let mut stack_arena = stack_storage.arena();
+            let floor_refs: Vec<&str> = floor_vec.iter().map(String::as_str).collect();
+            let eval = evaluate_entitlement_json(
+                &mut stack_arena,
+                &floor_refs,
+                &key_lookup,
+                conformance_test_verifier,
+                &EntitlementExpectation {
+                    expected_product_id: &expected_product_id,
+                    now,
+                    max_skew,
+                },
+                env_opt.as_deref(),
+            );
+
+            for fc in &floor_refs {
+                assert!(eval.has_capability(fc), "{vid}: floor preserved '{fc}'");
+            }
+
+            match (exp_phase_tag, eval.phase) {
+                ("active", EntitlementPhase::Active) => {}
+                ("grace", EntitlementPhase::Grace) => {}
+                ("lapsed", EntitlementPhase::Lapsed) => {}
+                ("missingOrInvalid", EntitlementPhase::MissingOrInvalid(r)) => {
+                    assert_eq!(
+                        r.code(),
+                        get_str(&arena, phase_node, "reason"),
+                        "{vid}: invalid reason"
+                    );
+                }
+                (_, other) => panic!("{vid}: unexpected phase {other:?} vs {exp_phase_tag}"),
+            }
+
+            assert_eq!(
+                eval.effective_capabilities(),
+                exp_caps.as_slice(),
+                "{vid}: effectiveCapabilities"
+            );
+
+            let q_idx =
+                find_obj_field(&arena, expected_node, "effectiveQuotas").expect("effectiveQuotas");
+            let JNode::Arr {
+                start: qs,
+                len: ql,
+            } = arena.node(q_idx)
+            else {
+                panic!("effectiveQuotas must be array");
+            };
+            let q_nodes = arena.arr_slice(qs, ql);
+            assert_eq!(
+                eval.effective_quotas().len(),
+                q_nodes.len(),
+                "{vid}: quota count"
+            );
+            for (qi, &qn) in q_nodes.iter().enumerate() {
+                assert_eq!(
+                    eval.effective_quotas()[qi].dimension,
+                    get_str(&arena, qn, "dimension"),
+                    "{vid}: quota[{qi}].dimension"
+                );
+                assert_eq!(
+                    eval.effective_quotas()[qi].limit,
+                    get_int64(&arena, qn, "limit"),
+                    "{vid}: quota[{qi}].limit"
+                );
+            }
+
+            let exp_warn = find_obj_field(&arena, expected_node, "warning")
+                .map(|_| get_str(&arena, expected_node, "warning"));
+            assert_eq!(eval.warning, exp_warn, "{vid}: warning");
+        }
+    }
+}
+
